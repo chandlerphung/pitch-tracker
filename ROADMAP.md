@@ -23,6 +23,12 @@ Record each choice and why. This is interview prep.
   a voice wobbling around the halfway line (50 cents) doesn't flicker between two names. "No note"
   resets it. Only the name is affected, never the measured frequency.
   Trade-off: the name shown can be the second-nearest note when the pitch is 50 to 65 cents off.
+- Live mic uses two threads: the audio callback only queues sound, and a separate thread does the math,
+  because a slow callback makes the audio system lose sound.
+- When analysis falls behind, drop old sound and jump to the newest: for live singing, a current note
+  matters more than a complete one. The queue holds 32 blocks, about 0.17 s at 48,000 Hz (calculated).
+  The chunk restarts so it never joins sound across a gap, but the note name is kept to avoid flicker.
+- Mics above about 71,000 Hz are refused: 2048 samples would be too short for the lowest note (70 Hz).
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).

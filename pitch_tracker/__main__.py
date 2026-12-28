@@ -1,7 +1,8 @@
-"""Detect the note of a generated tone, or the notes in a WAV file.
+"""Detect the note of a generated tone, the notes in a WAV file, or live singing.
 
 Usage: python -m pitch_tracker 440
        python -m pitch_tracker --file recording.wav
+       python -m pitch_tracker --live
 """
 
 import argparse
@@ -39,11 +40,22 @@ def show_file(path):
 parser = argparse.ArgumentParser(prog="pitch_tracker")
 parser.add_argument("frequency", type=float, nargs="?", help="tone to generate in Hz (default 440)")
 parser.add_argument("--file", help="16-bit WAV file to analyze")
+parser.add_argument("--live", action="store_true", help="show notes from the microphone")
 args = parser.parse_args()
 
-if args.file is not None:
-    if args.frequency is not None:
-        parser.error("give a frequency or a file, not both")
+if args.live and (args.frequency is not None or args.file is not None):
+    parser.error("--live cannot be combined with a frequency or a file")
+if args.frequency is not None and args.file is not None:
+    parser.error("give a frequency or a file, not both")
+
+if args.live:
+    try:
+        # Imported here so the other modes work without sounddevice or a microphone.
+        from .microphone import show_live
+        show_live()
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+elif args.file is not None:
     try:
         show_file(args.file)
     except (OSError, ValueError) as error:

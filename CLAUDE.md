@@ -32,3 +32,4 @@ Long-term goal: karaoke-style singing practice. See ROADMAP.md for the current s
 - Install: `python -m pip install -r requirements.txt`
 - Test: `python -m pytest`
 - Demo: `python -m pitch_tracker 440`
+- Live mic: `python -m pitch_tracker --live` (Windows PowerShell, not WSL)
