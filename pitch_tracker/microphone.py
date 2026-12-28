@@ -7,7 +7,9 @@ import time
 
 import sounddevice as sd
 
+from .latency import BlockTimes, Measurement, make_report
 from .live import BLOCK_SIZE, LiveTracker
+from .tracker import CHUNK_SIZE
 
 
 def show_pitch(pitch, note):
@@ -18,12 +20,20 @@ def show_pitch(pitch, note):
 
 def show_live():
     """Show notes from the default microphone until Ctrl+C."""
+    measurements = []
+
+    def record_shown(times, pitch):
+        measurements.append(Measurement(times, stream.time, pitch is not None))
+
     try:
-        sample_rate = sd.query_devices(kind="input")["default_samplerate"]
-        tracker = LiveTracker(sample_rate, show_pitch)
+        device = sd.query_devices(kind="input")
+        sample_rate = device["default_samplerate"]
+        audio_system = sd.query_hostapis(device["hostapi"])["name"]
+        tracker = LiveTracker(sample_rate, show_pitch, on_shown=record_shown)
 
         def callback(indata, frames, time_info, status):
-            tracker.add_block(indata[:, 0], problem=bool(status))
+            times = BlockTimes(time_info.inputBufferAdcTime, stream.time)
+            tracker.add_block(indata[:, 0], problem=bool(status), times=times)
 
         stream = sd.InputStream(
             samplerate=sample_rate, blocksize=BLOCK_SIZE, channels=1, callback=callback
@@ -33,10 +43,19 @@ def show_live():
 
     print(f"Listening at {sample_rate:.0f} Hz. Press Ctrl+C to stop.")
     tracker.start()
+    started = time.perf_counter()
     try:
         with stream:
-            while stream.active and tracker.running:
-                time.sleep(0.1)
+            try:
+                while stream.active and tracker.running:
+                    time.sleep(0.1)
+            finally:
+                # The analysis thread reads the stream's clock, which is only
+                # valid until the stream closes, so it has to finish first.
+                try:
+                    stream.stop()
+                finally:
+                    tracker.stop()
         if tracker.error is None:
             raise OSError("The microphone stopped sending sound")
     except KeyboardInterrupt:
@@ -44,7 +63,12 @@ def show_live():
     except sd.PortAudioError as error:
         raise OSError(f"Microphone problem: {error}") from error
     finally:
+        run_seconds = time.perf_counter() - started
         tracker.stop()
+        print("\n")
+        print(make_report(
+            measurements, run_seconds, sample_rate, audio_system, BLOCK_SIZE, CHUNK_SIZE
+        ))
         print(f"\nDropped blocks: {tracker.dropped_blocks}")
         print(f"Audio problems: {tracker.audio_problems}")
     if tracker.error is not None:

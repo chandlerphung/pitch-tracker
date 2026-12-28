@@ -21,6 +21,7 @@ class Block(NamedTuple):
     number: int
     samples: np.ndarray
     problem: bool
+    times: object
 
 
 class ChunkBuilder:
@@ -45,15 +46,20 @@ class ChunkBuilder:
 
 
 class LiveTracker:
-    """Detects pitch on its own thread and calls on_pitch(pitch, note) for each chunk."""
+    """Detects pitch on its own thread and calls on_pitch(pitch, note) for each chunk.
 
-    def __init__(self, sample_rate, on_pitch, queue_size=QUEUE_SIZE):
+    If given, on_shown(times, pitch) runs straight after on_pitch, with the times
+    passed to add_block() for the block that completed the chunk.
+    """
+
+    def __init__(self, sample_rate, on_pitch, queue_size=QUEUE_SIZE, on_shown=None):
         # Trying one silent chunk makes an unsupported sample rate fail here,
         # with a clear message, rather than later on the analysis thread.
         track_pitch(np.zeros(CHUNK_SIZE), sample_rate)
 
         self.sample_rate = sample_rate
         self.on_pitch = on_pitch
+        self.on_shown = on_shown
         self.audio_problems = 0
         self.error = None
         self._queue = queue.Queue(maxsize=queue_size)
@@ -79,12 +85,12 @@ class LiveTracker:
         self._stopping.set()
         self._thread.join()
 
-    def add_block(self, samples, problem=False):
+    def add_block(self, samples, problem=False, times=None):
         """Queue one block. Runs in the audio callback, so it must stay quick."""
         if problem:
             self.audio_problems += 1
         # The audio driver reuses its buffer after the callback returns, hence the copy.
-        block = Block(self._next_number, samples.copy(), problem)
+        block = Block(self._next_number, samples.copy(), problem, times)
         self._next_number += 1
         try:
             self._queue.put_nowait(block)
@@ -126,6 +132,8 @@ class LiveTracker:
             for chunk in builder.add(block.samples):
                 pitch = detect_pitch(chunk, self.sample_rate)
                 self.on_pitch(pitch, sticky.update(pitch))
+                if self.on_shown is not None:
+                    self.on_shown(block.times, pitch)
 
     def _skip_to_newest(self, block):
         while True:

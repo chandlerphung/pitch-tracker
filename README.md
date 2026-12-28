@@ -24,7 +24,7 @@ python -m pitch_tracker --live
 python -m pytest
 ```
 WAV files must be 16-bit, mono or stereo.
-Live mode uses the default microphone. Press Ctrl+C to stop. Run it in Windows PowerShell, not WSL.
+Live mode uses the default microphone. Press Ctrl+C to stop and see a latency report. Run it in Windows PowerShell, not WSL.
 
 ## How it works
 A note is a sound wave that repeats. The detector compares the wave with delayed copies

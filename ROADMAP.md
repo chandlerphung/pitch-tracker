@@ -29,6 +29,11 @@ Record each choice and why. This is interview prep.
   matters more than a complete one. The queue holds 32 blocks, about 0.17 s at 48,000 Hz (calculated).
   The chunk restarts so it never joins sound across a gap, but the note name is kept to avoid flicker.
 - Mics above about 71,000 Hz are refused: 2048 samples would be too short for the lowest note (70 Hz).
+- Latency runs from when a chunk's newest sample was captured to just after its result is printed. The
+  main number covers only chunks with a note, because silent chunks finish early and look too fast.
+- If any capture timestamp is bad, the whole run uses the time each block reached the app. This happens
+  with MME on my mic: its timestamps restart from 0 every five blocks. It also delivers those five
+  blocks at once, about every 30 ms, so arrival time leaves out some waiting.
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).

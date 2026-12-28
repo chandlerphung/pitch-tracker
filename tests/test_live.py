@@ -120,6 +120,27 @@ def test_falling_behind_partway_through_a_chunk(make_tracker, monkeypatch):
     assert_unbroken(seen[1], 47 * BLOCK_SIZE)
 
 
+def test_times_come_from_the_block_that_completed_the_chunk(make_tracker, monkeypatch):
+    monkeypatch.setattr(live, "detect_pitch", lambda chunk, sample_rate: 220)
+    events = []
+    tracker = make_tracker(
+        lambda pitch, note: events.append("shown"),
+        on_shown=lambda times, pitch: events.append((times, pitch)),
+    )
+    # 40 blocks overfill the queue, so only the newest, number 39, is kept.
+    for n in range(40):
+        tracker.add_block(numbered_block(n), times=n)
+    tracker.start()
+    wait_until(lambda: tracker.dropped_blocks == 39)
+    for n in range(40, 51):
+        tracker.add_block(numbered_block(n), times=n)
+    wait_until(lambda: len(events) == 4)
+    tracker.stop()
+
+    # Blocks 39-46 fill the first chunk; the next needs four more.
+    assert events == ["shown", (46, 220), "shown", (50, 220)]
+
+
 def test_stopping_ends_the_thread(make_tracker):
     tracker = make_tracker()
     tracker.start()
