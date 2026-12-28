@@ -1,0 +1,27 @@
+# Pitch Tracker
+
+A Python app that detects musical pitch, working toward a real-time singing trainer.
+The pitch detection is written from scratch using autocorrelation.
+
+**Status:** early. It detects the pitch of generated tones. Microphone input is not built yet.
+See [ROADMAP.md](ROADMAP.md).
+
+## Setup (Windows PowerShell)
+```
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+## Use
+```
+python -m pitch_tracker 440
+python -m pytest
+```
+
+## How it works
+A note is a sound wave that repeats. The detector compares the wave with delayed copies
+of itself and finds the shortest delay where they line up. Sample rate divided by that
+delay gives the frequency, which is then matched to the nearest note.
+
+Built with Claude Code. I set the direction, requirements, and design decisions.
