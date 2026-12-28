@@ -3,7 +3,8 @@
 A Python app that detects musical pitch, working toward a real-time singing trainer.
 The pitch detection is written from scratch using autocorrelation.
 
-**Status:** early. It detects the pitch of generated tones. Microphone input is not built yet.
+**Status:** early. It detects the pitch of generated tones and prints the notes in a WAV file over time.
+So far it has only been tested on generated sounds, not real singing. Microphone input is not built yet.
 See [ROADMAP.md](ROADMAP.md).
 
 ## Setup (Windows PowerShell)
@@ -16,8 +17,10 @@ python -m pip install -r requirements.txt
 ## Use
 ```
 python -m pitch_tracker 440
+python -m pitch_tracker --file recording.wav
 python -m pytest
 ```
+WAV files must be 16-bit, mono or stereo.
 
 ## How it works
 A note is a sound wave that repeats. The detector compares the wave with delayed copies
