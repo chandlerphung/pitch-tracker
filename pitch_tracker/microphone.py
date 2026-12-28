@@ -11,6 +11,23 @@ from .latency import BlockTimes, Measurement, make_report
 from .live import BLOCK_SIZE, LiveTracker
 from .tracker import CHUNK_SIZE
 
+AUDIO_SYSTEMS = {"mme": "MME", "wasapi": "Windows WASAPI"}  # sounddevice's names for them
+
+
+def find_microphone(audio_system=None):
+    """Return the default microphone's details, for one audio system if given."""
+    if audio_system is None:
+        return sd.query_devices(kind="input")
+
+    name = AUDIO_SYSTEMS[audio_system]
+    system = next((s for s in sd.query_hostapis() if s["name"] == name), None)
+    if system is None:
+        raise ValueError(f"{name} is not available on this computer")
+    # sounddevice uses a negative number to mean no device.
+    if system["default_input_device"] < 0:
+        raise ValueError(f"{name} has no default microphone")
+    return sd.query_devices(system["default_input_device"])
+
 
 def show_pitch(pitch, note):
     text = "no note" if pitch is None else f"{note:<4}{pitch:8.2f} Hz"
@@ -18,15 +35,18 @@ def show_pitch(pitch, note):
     print(f"\r{text:<20}", end="", flush=True)
 
 
-def show_live():
-    """Show notes from the default microphone until Ctrl+C."""
+def show_live(audio_system=None):
+    """Show notes from the default microphone until Ctrl+C.
+
+    audio_system can be a key of AUDIO_SYSTEMS, to use that system's default instead.
+    """
     measurements = []
 
     def record_shown(times, pitch):
         measurements.append(Measurement(times, stream.time, pitch is not None))
 
     try:
-        device = sd.query_devices(kind="input")
+        device = find_microphone(audio_system)
         sample_rate = device["default_samplerate"]
         audio_system = sd.query_hostapis(device["hostapi"])["name"]
         tracker = LiveTracker(sample_rate, show_pitch, on_shown=record_shown)
@@ -36,7 +56,8 @@ def show_live():
             tracker.add_block(indata[:, 0], problem=bool(status), times=times)
 
         stream = sd.InputStream(
-            samplerate=sample_rate, blocksize=BLOCK_SIZE, channels=1, callback=callback
+            device=device["index"], samplerate=sample_rate, blocksize=BLOCK_SIZE,
+            channels=1, callback=callback,
         )
     except sd.PortAudioError as error:
         raise OSError(f"Could not open the microphone: {error}") from error
