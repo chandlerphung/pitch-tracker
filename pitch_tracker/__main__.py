@@ -8,6 +8,7 @@ import argparse
 
 from .detector import detect_pitch
 from .notes import nearest_note
+from .sticky_note import StickyNote
 from .tone import make_tone
 from .tracker import track_pitch
 from .wav_file import read_wav
@@ -26,11 +27,13 @@ def show_file(path):
     results = track_pitch(*read_wav(path))
     if not results:
         print("Recording is too short to analyze")
+    sticky = StickyNote()
     for seconds, pitch in results:
+        note = sticky.update(pitch)
         if pitch is None:
             print(f"{seconds:7.2f}s  no note")
         else:
-            print(f"{seconds:7.2f}s  {pitch:7.2f} Hz  {nearest_note(pitch)[0]}")
+            print(f"{seconds:7.2f}s  {pitch:7.2f} Hz  {note}")
 
 
 parser = argparse.ArgumentParser(prog="pitch_tracker")

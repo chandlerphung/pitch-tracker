@@ -19,6 +19,10 @@ Record each choice and why. This is interview prep.
   it cuts the wait for the first note from about 94 ms to 51 ms at 48,000 Hz. That is calculated as
   the time to fill one chunk plus the slowest measured processing time, not measured with a mic.
   Known risk: fewer repeats per chunk on low notes.
+- Sticky note names (hysteresis): keep showing a note until the pitch is more than 65 cents away, so
+  a voice wobbling around the halfway line (50 cents) doesn't flicker between two names. "No note"
+  resets it. Only the name is affected, never the measured frequency.
+  Trade-off: the name shown can be the second-nearest note when the pitch is 50 to 65 cents off.
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).
