@@ -43,17 +43,17 @@ def test_silence_then_a3_then_b3(tmp_path, sample_rate):
 
     for second, (expected, _) in enumerate(sections):
         # Only chunks that fit entirely inside this one-second section.
-        last_start = second + 1 - 4096 / sample_rate
+        last_start = second + 1 - 2048 / sample_rate
         pitches = [pitch for time, pitch in results if second <= time <= last_start]
-        assert len(pitches) > 10
+        assert len(pitches) > 20
         assert {pitch and nearest_note(pitch)[0] for pitch in pitches} == {expected}
 
 
 def test_chunk_length_and_spacing():
     chunks = split_into_chunks(np.arange(10000))
-    assert [start for start, _ in chunks] == [0, 2048, 4096]
+    assert [start for start, _ in chunks] == [0, 1024, 2048, 3072, 4096, 5120, 6144, 7168]
     for start, chunk in chunks:
-        assert len(chunk) == 4096
+        assert len(chunk) == 2048
         assert chunk[0] == start
 
 
@@ -62,7 +62,7 @@ def test_chunk_size_and_hop_can_be_changed():
     assert [list(chunk) for _, chunk in chunks] == [[0, 1, 2, 3], [3, 4, 5, 6], [6, 7, 8, 9]]
 
 
-@pytest.mark.parametrize("length", [0, 100, 4095])
+@pytest.mark.parametrize("length", [0, 100, 2047])
 def test_short_file_does_not_crash(tmp_path, length):
     path = tmp_path / "short.wav"
     write_wav(path, np.zeros(length))
@@ -107,9 +107,9 @@ def test_file_command_prints_one_line_per_chunk(tmp_path):
     path = tmp_path / "a3.wav"
     write_wav(path, np.concatenate([np.zeros(4096), make_tone(220, 0.2)]))
     lines = run_app("--file", path).stdout.splitlines()
-    assert len(lines) == 5
+    assert len(lines) == 11
     assert lines[0].split() == ["0.00s", "no", "note"]
-    assert lines[-1].split()[0] == "0.19s"
+    assert lines[-1].split()[0] == "0.23s"
     assert lines[-1].split()[-1] == "A3"
 
 

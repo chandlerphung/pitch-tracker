@@ -15,6 +15,10 @@ Finish and commit each step before starting the next.
 ## Decisions
 Record each choice and why. This is interview prep.
 - Autocorrelation for pitch detection: simple enough to write and explain ourselves.
+- Chunk size 2048 instead of 4096 (hop 1024 instead of 2048): nearly as steady on my recording, and
+  it cuts the wait for the first note from about 94 ms to 51 ms at 48,000 Hz. That is calculated as
+  the time to fill one chunk plus the slowest measured processing time, not measured with a mic.
+  Known risk: fewer repeats per chunk on low notes.
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).

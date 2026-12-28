@@ -2,8 +2,8 @@
 
 from .detector import detect_pitch
 
-CHUNK_SIZE = 4096  # samples per chunk; longer is steadier but blurs quick changes
-HOP = 2048         # samples between chunk starts; half a chunk, so chunks overlap
+CHUNK_SIZE = 2048  # samples per chunk; shorter responds sooner but fits fewer repeats of low notes
+HOP = 1024         # samples between chunk starts; half a chunk, so chunks overlap
 
 
 def split_into_chunks(samples, size=CHUNK_SIZE, hop=HOP):
