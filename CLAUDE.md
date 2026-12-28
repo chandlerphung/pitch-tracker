@@ -27,8 +27,8 @@ Long-term goal: karaoke-style singing practice. See ROADMAP.md for the current s
 - Never claim accuracy or latency numbers we haven't measured.
 
 ## Commands (Windows PowerShell, from the project folder)
-- Create environment: `python -m venv .venv`
-- Activate: `.venv\Scripts\Activate.ps1`
+- Create environment (Python 3.12): `python -m venv .venv-win`
+- Activate: `.venv-win\Scripts\Activate.ps1`
 - Install: `python -m pip install -r requirements.txt`
 - Test: `python -m pytest`
 - Demo: `python -m pitch_tracker 440`

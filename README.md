@@ -7,10 +7,10 @@ The pitch detection is written from scratch using autocorrelation.
 So far it has only been tested on generated sounds, not real singing. Microphone input is not built yet.
 See [ROADMAP.md](ROADMAP.md).
 
-## Setup (Windows PowerShell)
+## Setup (Windows PowerShell, Python 3.12)
 ```
-python -m venv .venv
-.venv\Scripts\Activate.ps1
+python -m venv .venv-win
+.venv-win\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
 
