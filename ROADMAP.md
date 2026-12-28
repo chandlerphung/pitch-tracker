@@ -51,3 +51,14 @@ notes confirmed by ear. The hop is half the chunk size. Only chunks fully inside
 - Variation is the standard deviation of the pitch. It includes the voice's own wobble, not just detector error.
 - Times are for detecting one sung chunk (5 passes, WSL2, Intel i5-13400F). They are not mic latency.
 - Run it with `python -m benchmarks.chunk_size`. The recording is not in the repo.
+
+**Live delay, 2026-12-28.** From the start of the voice to the first pitch on screen, timed from phone
+video at 60 fps. One session, one voice, one computer.
+
+| Audio system | Notes | Average delay |
+|---|---|---|
+| MME | 12 | about 220 ms |
+| WASAPI | 10 | about 190 ms |
+
+- Differences are approximate: one video frame is about 17 ms.
+- About 140 ms of the WASAPI delay is not explained yet.
