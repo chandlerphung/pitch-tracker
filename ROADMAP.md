@@ -6,7 +6,7 @@ Finish and commit each step before starting the next.
       (Code and tests are written. The explanation is still to do.)
 - [x] **2. Recording.** Detect notes in a WAV file of my voice.
       Done when: a held note is named correctly and silence gives no note.
-- [ ] **3. Live mic.** Show the note while I sing.
+- [x] **3. Live mic.** Show the note while I sing.
       Done when: it runs for 5 minutes without crashing and latency is measured.
 - [ ] **4. Graph.** Draw my pitch as a moving line in a desktop window.
 - [ ] **5. Karaoke.** Load a MIDI melody, scroll the target notes, score my singing.
@@ -53,14 +53,13 @@ notes confirmed by ear. The hop is half the chunk size. Only chunks fully inside
 - Run it with `python -m benchmarks.chunk_size`. The recording is not in the repo.
 
 **Live delay, 2026-12-28.** From the start of the voice to the first pitch on screen, timed from phone
-video at 60 fps. One session, one voice, one computer.
+video at 60 fps. One voice, one computer, Blue Yeti USB mic. Roughly +/-15 ms.
 
-| Audio system | Notes | Average delay |
-|---|---|---|
-| MME | 12 | about 220 ms |
-| WASAPI | 10 | about 190 ms |
+| Setup | Notes | Voice to screen | After removing voice settling + chunk filling |
+|---|---|---|---|
+| MME, VS Code | 12 | 220 ms | 139 ms |
+| WASAPI, VS Code (two runs) | 21 | 181 ms | 116 ms |
+| WASAPI, Windows PowerShell | 13 | 163 ms | 92 ms |
 
-- Differences are approximate: one video frame is about 17 ms.
-- After removing voice settling and chunk filling, MME is about 139 ms and WASAPI about 121 ms. So the
-  gain from WASAPI is roughly 17 ms, not 30. Both were estimated by running our detector on the video's sound.
-- About 140 ms of the WASAPI delay is not explained yet.
+- Voice settling and chunk filling were estimated by running our detector on the video's sound.
+- Known issue: 2 of 34 WASAPI notes briefly showed a wrong note at the start.
