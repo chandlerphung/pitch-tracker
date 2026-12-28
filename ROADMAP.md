@@ -1,10 +1,10 @@
 # Roadmap
 Finish and commit each step before starting the next.
 
-- [ ] **1. Test tone.** Detect the note of a generated tone.
+- [x] **1. Test tone.** Detect the note of a generated tone.
       Done when: tests pass, and I can explain autocorrelation.
       (Code and tests are written. The explanation is still to do.)
-- [ ] **2. Recording.** Detect notes in a WAV file of my voice.
+- [x] **2. Recording.** Detect notes in a WAV file of my voice.
       Done when: a held note is named correctly and silence gives no note.
 - [ ] **3. Live mic.** Show the note while I sing.
       Done when: it runs for 5 minutes without crashing and latency is measured.
@@ -18,3 +18,17 @@ Record each choice and why. This is interview prep.
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).
+
+**Chunk size, 2026-12-28.** One recording of one voice (`voice1.wav`, 48,000 Hz), with
+notes confirmed by ear. The hop is half the chunk size. Only chunks fully inside a section count.
+
+| Chunk size | G#2 correct | No note correct | E3 correct | G#2 variation | E3 variation | Average time | Slowest time |
+|---|---|---|---|---|---|---|---|
+| 2048 | 99.3% (143/144) | 100% (87/87) | 100% (130/130) | 10.1 cents | 11.3 cents | 4.11 ms | 7.99 ms |
+| 4096 | 100% (71/71) | 100% (43/43) | 100% (64/64) | 9.5 cents | 10.3 cents | 5.54 ms | 9.04 ms |
+| 8192 | 100% (35/35) | 100% (21/21) | 100% (31/31) | 8.6 cents | 9.3 cents | 8.19 ms | 12.07 ms |
+
+- Sections: G#2 at 0.0-3.1 s, no note at 3.4-5.3 s, E3 at 5.8-8.6 s.
+- Variation is the standard deviation of the pitch. It includes the voice's own wobble, not just detector error.
+- Times are for detecting one sung chunk (5 passes, WSL2, Intel i5-13400F). They are not mic latency.
+- Run it with `python -m benchmarks.chunk_size`. The recording is not in the repo.
