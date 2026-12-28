@@ -61,4 +61,6 @@ video at 60 fps. One session, one voice, one computer.
 | WASAPI | 10 | about 190 ms |
 
 - Differences are approximate: one video frame is about 17 ms.
+- After removing voice settling and chunk filling, MME is about 139 ms and WASAPI about 121 ms. So the
+  gain from WASAPI is roughly 17 ms, not 30. Both were estimated by running our detector on the video's sound.
 - About 140 ms of the WASAPI delay is not explained yet.
