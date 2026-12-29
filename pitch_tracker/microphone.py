@@ -34,6 +34,7 @@ class LiveSession:
     """The microphone and the analysis thread, set up to work together."""
 
     def __init__(self, audio_system, on_pitch, on_shown=None):
+        self.run_seconds = 0.0  # set when listening() ends
         try:
             device = find_microphone(audio_system)
             self.sample_rate = device["default_samplerate"]
@@ -53,6 +54,7 @@ class LiveSession:
     @contextmanager
     def listening(self):
         """Run the microphone and analysis thread for the length of a with block."""
+        started = time.perf_counter()
         self.tracker.start()
         try:
             with self.stream:
@@ -69,6 +71,7 @@ class LiveSession:
             raise OSError(f"Microphone problem: {error}") from error
         finally:
             self.tracker.stop()
+            self.run_seconds = time.perf_counter() - started
 
     def check(self):
         """Raise an error if the analysis thread or the microphone has stopped."""
@@ -100,7 +103,6 @@ def show_live(audio_system=None):
 
     session = LiveSession(audio_system, show_pitch, on_shown=record_shown)
     print(f"Listening at {session.sample_rate:.0f} Hz. Press Ctrl+C to stop.")
-    started = time.perf_counter()
     try:
         with session.listening():
             while True:
@@ -109,10 +111,9 @@ def show_live(audio_system=None):
     except KeyboardInterrupt:
         pass
     finally:
-        run_seconds = time.perf_counter() - started
         print("\n")
         print(make_report(
-            measurements, run_seconds, session.sample_rate, session.audio_system,
+            measurements, session.run_seconds, session.sample_rate, session.audio_system,
             BLOCK_SIZE, CHUNK_SIZE,
         ))
         print()

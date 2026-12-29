@@ -1,6 +1,7 @@
 import runpy
 import subprocess
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -74,6 +75,31 @@ def test_opens_the_right_microphone(
     assert fake_sd.opened["device"] == device
     assert fake_sd.opened["samplerate"] == sample_rate
     assert f"Audio system: {system}\n" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("error", [None, KeyboardInterrupt, RuntimeError])
+def test_run_length_is_measured_however_the_run_ends(fake_sd, monkeypatch, error):
+    class OpenStream(FakeStream):
+        def __enter__(self):
+            pass
+
+        def stop(self):
+            pass
+
+    monkeypatch.setattr(fake_sd, "InputStream", lambda **settings: OpenStream())
+    from pitch_tracker.microphone import LiveSession
+
+    session = LiveSession(None, lambda pitch, note: None)
+    try:
+        with session.listening():
+            time.sleep(0.1)
+            if error is not None:
+                raise error
+    except (KeyboardInterrupt, RuntimeError):
+        pass
+    # The upper limit is loose because a busy computer can be slow to wake up.
+    assert 0.09 < session.run_seconds < 5
+    assert not session.tracker.running
 
 
 def test_missing_audio_system_is_a_clear_error(fake_sd, monkeypatch, capsys):

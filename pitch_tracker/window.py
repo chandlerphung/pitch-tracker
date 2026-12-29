@@ -147,6 +147,7 @@ def show_window(audio_system=None, debug=False):
             app.exec()
     finally:
         signal.signal(signal.SIGINT, previous_handler)
+        print(f"Run length: {session.run_seconds:.1f} s")
         session.print_counts()
         print(f"Dropped results: {results.dropped}")
     if window.error is not None:
