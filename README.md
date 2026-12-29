@@ -5,6 +5,7 @@ The pitch detection is written from scratch using autocorrelation.
 
 **Status:** early. It detects the pitch of generated tones, prints the notes in a WAV file over time,
 shows the note you sing into a microphone, and draws your pitch as a moving line in a window.
+It can also list the melody in a MIDI file, the first piece of karaoke mode. Nothing is scored yet.
 Detection has been checked on generated sounds and one recording of one voice. Live mode has been tried with one voice on
 one computer. The delay from the voice starting to the first pitch on screen was about 160 to 220 ms,
 depending on the audio system and terminal.
@@ -24,6 +25,7 @@ python -m pitch_tracker --file recording.wav
 python -m pitch_tracker --live
 python -m pitch_tracker --live --audio-system wasapi
 python -m pitch_tracker --window
+python -m pitch_tracker --melody songs/twinkle.mid
 python -m pytest
 ```
 WAV files must be 16-bit, mono or stereo.
@@ -35,6 +37,10 @@ pitch. These files contain your voice.
 The detector finds notes from about 70 to 1100 Hz. The graph covers C2 to C6 (65 to 1047 Hz), so the top
 is within range but the lowest two notes, C2 and C#2, are too low to detect. In a check with generated tones,
 anything above about 1115 Hz (just over C#6) was shown an octave too low.
+
+Melody mode prints each note's start, length and name. If several tracks have notes, it lists them so you can
+pick one with `--track`. Where notes overlap, it keeps the highest and says how many it cut. Drums are ignored.
+`songs/twinkle.mid` was made by `songs/make_twinkle.py`.
 
 **Mic tip:** if the line suddenly drops to a much lower note, your breath may be hitting the mic. Try moving it
 15-20 cm away and off to one side, or use a pop filter.

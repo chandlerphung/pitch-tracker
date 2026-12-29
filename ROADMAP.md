@@ -46,6 +46,13 @@ Record each choice and why. This is interview prep.
   Known issues. Less noise should also bring back hidden notes, which the rule can't. If drops are still a
   problem, try 85% next: it fixed 18 of the 24 captured drops and changed nothing in three older recordings.
   75% goes too far: it made 10 chunks of a low recording jump too high.
+- mido to read MIDI files: it handles the file format, which is fiddly and not the point of this project, and
+  our own code does the timing. Checked 2026-12-29: version 1.3.3 supports Python 3.12 and is small. Releases are
+  rare (the last was October 2024), but the project is still active. The app only reads files with it.
+  The Twinkle script and the tests also use it to write them.
+- Where MIDI notes overlap, keep the highest at each moment, since the melody is usually on top. A lower note is
+  cut rather than removed, because many files let notes overlap slightly. Leftover pieces under 50 ms are dropped.
+  Known limit: a melody that sits below its accompaniment in the same track comes out wrong.
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).

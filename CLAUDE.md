@@ -33,4 +33,5 @@ Long-term goal: karaoke-style singing practice. See ROADMAP.md for the current s
 - Test: `python -m pytest`
 - Demo: `python -m pitch_tracker 440`
 - Live mic: `python -m pitch_tracker --live` (Windows PowerShell, not WSL)
+- Melody: `python -m pitch_tracker --melody songs/twinkle.mid`
 - Pitch window: `python -m pitch_tracker --window` (Windows PowerShell, not WSL)

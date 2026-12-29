@@ -1,15 +1,18 @@
 """Detect the note of a generated tone, the notes in a WAV file, or live singing.
 
+Can also list the melody in a MIDI file.
+
 Usage: python -m pitch_tracker 440
        python -m pitch_tracker --file recording.wav
        python -m pitch_tracker --live [--audio-system mme|wasapi]
        python -m pitch_tracker --window [--audio-system mme|wasapi] [--debug]
+       python -m pitch_tracker --melody song.mid [--track 2]
 """
 
 import argparse
 
 from .detector import detect_pitch
-from .notes import nearest_note
+from .notes import nearest_note, note_name
 from .sticky_note import StickyNote
 from .tone import make_tone
 from .tracker import track_pitch
@@ -38,6 +41,30 @@ def show_file(path):
             print(f"{seconds:7.2f}s  {pitch:7.2f} Hz  {note}")
 
 
+def show_melody(path, track_number):
+    # Imported here so the other modes work without mido.
+    from .melody import choose_track, keep_highest, load_tracks
+
+    tracks = load_tracks(path)
+    track = choose_track(tracks, track_number)
+    if track is None:
+        print("Several tracks have notes. Choose one with --track:")
+        for number, name, notes in tracks:
+            pitches = [note.number for note in notes]
+            lowest, highest = note_name(min(pitches)), note_name(max(pitches))
+            print(f"{number:4}  {name}: {len(notes)} notes, {lowest} to {highest}")
+        return
+
+    melody = keep_highest(track.notes)
+    print(f"Track {track.number}: {track.name}, {len(melody.notes)} notes")
+    if melody.cut:
+        print(f"Notes cut to keep the highest: {melody.cut}")
+        print(f"Leftover pieces under 50 ms dropped: {melody.dropped}")
+    print("Start (s)  Length (s)  Note")
+    for start, end, number in melody.notes:
+        print(f"{start:9.2f}  {end - start:10.2f}  {note_name(number)}")
+
+
 parser = argparse.ArgumentParser(prog="pitch_tracker")
 parser.add_argument("frequency", type=float, nargs="?", help="tone to generate in Hz (default 440)")
 parser.add_argument("--file", help="16-bit WAV file to analyze")
@@ -50,6 +77,8 @@ parser.add_argument(
 parser.add_argument(
     "--debug", action="store_true", help="with --window, press S to save the last 10 seconds"
 )
+parser.add_argument("--melody", help="MIDI file whose notes to list")
+parser.add_argument("--track", type=int, help="track number to use with --melody")
 args = parser.parse_args()
 
 if args.live and (args.frequency is not None or args.file is not None):
@@ -60,6 +89,12 @@ if args.audio_system is not None and not (args.live or args.window):
     parser.error("--audio-system only works with --live or --window")
 if args.debug and not args.window:
     parser.error("--debug only works with --window")
+if args.melody is not None and (
+    args.live or args.window or args.frequency is not None or args.file is not None
+):
+    parser.error("--melody cannot be combined with other modes")
+if args.track is not None and args.melody is None:
+    parser.error("--track only works with --melody")
 if args.frequency is not None and args.file is not None:
     parser.error("give a frequency or a file, not both")
 
@@ -74,6 +109,11 @@ elif args.window:
     try:
         from .window import show_window
         show_window(args.audio_system, debug=args.debug)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+elif args.melody is not None:
+    try:
+        show_melody(args.melody, args.track)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 elif args.file is not None:

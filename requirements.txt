@@ -3,3 +3,4 @@ pytest
 sounddevice
 PySide6-Essentials
 pyqtgraph
+mido
