@@ -29,6 +29,8 @@ python -m pytest
 WAV files must be 16-bit, mono or stereo.
 Window mode shows the last 10 seconds, with a gap wherever there is no clear note. Close the window to stop.
 `--audio-system` works with it too.
+With `--debug`, pressing S saves the last 10 seconds of sound and scores to `recordings/`, to investigate a wrong
+pitch. These files contain your voice.
 
 The detector finds notes from about 70 to 1100 Hz. The graph covers C2 to C6 (65 to 1047 Hz), so the top
 is within range but the lowest two notes, C2 and C#2, are too low to detect. In a check with generated tones,

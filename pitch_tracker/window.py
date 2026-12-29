@@ -4,11 +4,13 @@ Import this only for window mode: it needs PySide6, pyqtgraph and a microphone.
 """
 
 import signal
+import threading
 
 # pyqtgraph uses whichever Qt package is already imported, so PySide6 comes first.
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 import pyqtgraph as pg
 
+from .debug_capture import SECONDS_KEPT, Chunk, DebugCapture, save_capture
 from .microphone import LiveSession
 from .pitch_line import (
     HIGHEST_NOTE, LOWEST_NOTE, SECONDS_SHOWN, PitchLine, Result, ResultsQueue, axis_labels,
@@ -19,10 +21,11 @@ REDRAW_MS = 33  # about 30 times a second
 
 
 class PitchWindow(QtWidgets.QWidget):
-    def __init__(self, session, results):
+    def __init__(self, session, results, capture=None):
         super().__init__()
         self.session = session
         self.results = results
+        self.capture = capture
         self.line = PitchLine(HOP / session.sample_rate)
         self.error = None
 
@@ -57,11 +60,38 @@ class PitchWindow(QtWidgets.QWidget):
         layout.addWidget(self.error_label)
         layout.addWidget(plot, stretch=1)
 
+        if capture is not None:
+            self.save_message = f"Debug: press S to save the last {SECONDS_KEPT} seconds"
+            self.save_thread = None
+            self.save_label = QtWidgets.QLabel(self.save_message)
+            layout.addWidget(self.save_label)
+            QtGui.QShortcut(QtGui.QKeySequence("S"), self, activated=self.start_save)
+
         self.timer = QtCore.QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(REDRAW_MS)
 
+    def start_save(self):
+        chunks = self.capture.copy()
+        if not chunks or (self.save_thread is not None and self.save_thread.is_alive()):
+            return
+        self.save_message = "Saving..."
+        # Working out the scores takes a while, so the window must not wait for it.
+        self.save_thread = threading.Thread(target=self.save, args=[chunks], name="debug save")
+        self.save_thread.start()
+
+    def save(self, chunks):
+        """Runs on its own thread, so it leaves a message for refresh() to show."""
+        try:
+            path = save_capture(chunks, self.session.sample_rate, self.session.audio_system, HOP)
+            self.save_message = f"Saved {path.parent.name}/{path.name} and .npz"
+        except Exception as error:
+            self.save_message = f"Could not save: {error}"
+
     def refresh(self):
+        if self.capture is not None:
+            self.save_label.setText(self.save_message)
+
         # The timer keeps running after an error, because Python only notices
         # Ctrl+C when some Python code runs.
         if self.error is not None:
@@ -87,16 +117,27 @@ class PitchWindow(QtWidgets.QWidget):
         super().closeEvent(event)
 
 
-def show_window(audio_system=None):
+def show_window(audio_system=None, debug=False):
     """Show the pitch line until the window is closed."""
     results = ResultsQueue()
+    capture = DebugCapture() if debug else None
+    latest_note = None
 
     def on_pitch(pitch, note):
+        nonlocal latest_note
+        latest_note = note
         results.put(Result(session.tracker.chunk_time, pitch, note))
 
-    session = LiveSession(audio_system, on_pitch)
+    def keep_chunk(times, pitch):
+        tracker = session.tracker
+        capture.add(Chunk(
+            tracker.chunk_time, pitch, latest_note, times.arrived,
+            tracker.dropped_blocks, tracker.audio_problems, tracker.latest_chunk,
+        ))
+
+    session = LiveSession(audio_system, on_pitch, on_shown=keep_chunk if debug else None)
     app = QtWidgets.QApplication([])
-    window = PitchWindow(session, results)
+    window = PitchWindow(session, results, capture)
     # Python's normal Ctrl+C error would get lost inside Qt, so close the window instead.
     previous_handler = signal.signal(signal.SIGINT, lambda *_: window.close())
     print(f"Listening at {session.sample_rate:.0f} Hz. Close the window to stop.")

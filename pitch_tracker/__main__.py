@@ -3,7 +3,7 @@
 Usage: python -m pitch_tracker 440
        python -m pitch_tracker --file recording.wav
        python -m pitch_tracker --live [--audio-system mme|wasapi]
-       python -m pitch_tracker --window [--audio-system mme|wasapi]
+       python -m pitch_tracker --window [--audio-system mme|wasapi] [--debug]
 """
 
 import argparse
@@ -47,6 +47,9 @@ parser.add_argument(
     "--audio-system", choices=["mme", "wasapi"],
     help="Windows audio system for --live or --window (default: the computer's default microphone)",
 )
+parser.add_argument(
+    "--debug", action="store_true", help="with --window, press S to save the last 10 seconds"
+)
 args = parser.parse_args()
 
 if args.live and (args.frequency is not None or args.file is not None):
@@ -55,6 +58,8 @@ if args.window and (args.live or args.frequency is not None or args.file is not 
     parser.error("--window cannot be combined with --live, a frequency or a file")
 if args.audio_system is not None and not (args.live or args.window):
     parser.error("--audio-system only works with --live or --window")
+if args.debug and not args.window:
+    parser.error("--debug only works with --window")
 if args.frequency is not None and args.file is not None:
     parser.error("give a frequency or a file, not both")
 
@@ -68,7 +73,7 @@ if args.live:
 elif args.window:
     try:
         from .window import show_window
-        show_window(args.audio_system)
+        show_window(args.audio_system, debug=args.debug)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 elif args.file is not None:
