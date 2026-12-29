@@ -2,6 +2,7 @@
 
 import math
 import queue
+import time
 from collections import deque
 from typing import NamedTuple
 
@@ -10,7 +11,7 @@ import numpy as np
 from .notes import note_name, note_number
 
 SECONDS_SHOWN = 10
-RESULTS_WAITING = 64  # about 1.5 s of results at 44,100 Hz
+RESULTS_WAITING = 512  # about 11 s of results, so a busy window can catch up without losing any
 LOWEST_NOTE = 36      # C2
 HIGHEST_NOTE = 84     # C6
 
@@ -24,9 +25,27 @@ class Result(NamedTuple):
 class ResultsQueue:
     """Passes results from the analysis thread to the window. Neither side ever waits."""
 
-    def __init__(self, size=RESULTS_WAITING):
+    def __init__(self, size=RESULTS_WAITING, clock=time.perf_counter):
         self.dropped = 0
+        self.longest_wait = 0.0     # seconds between two collections
+        self.longest_wait_at = 0.0  # when that wait began, in seconds since start()
         self._queue = queue.Queue(maxsize=size)
+        self._clock = clock
+        self._started = self._last_taken = None
+
+    def start(self):
+        """Start timing how long results go uncollected."""
+        self._started = self._last_taken = self._clock()
+
+    def note_collection(self):
+        """Time the wait since the last collection. Also call this when collecting ends."""
+        if self._started is None:
+            return
+        now = self._clock()
+        if now - self._last_taken > self.longest_wait:
+            self.longest_wait = now - self._last_taken
+            self.longest_wait_at = self._last_taken - self._started
+        self._last_taken = now
 
     def put(self, result):
         """Add a result, dropping the oldest if full. Call from one thread only."""
@@ -41,6 +60,7 @@ class ResultsQueue:
             self._queue.put_nowait(result)
 
     def take_all(self):
+        self.note_collection()
         results = []
         while True:
             try:

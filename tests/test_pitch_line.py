@@ -82,6 +82,44 @@ def test_full_results_queue_drops_the_oldest():
     assert results.take_all() == []
 
 
+def test_results_queue_holds_512():
+    results = ResultsQueue()
+    for n in range(512):
+        results.put(Result(n, 220, "A3"))
+    assert results.dropped == 0
+    results.put(Result(512, 220, "A3"))
+    assert results.dropped == 1
+    assert [result.seconds for result in results.take_all()] == list(range(1, 513))
+
+
+def test_longest_wait_and_when_it_began():
+    now = 100.0
+    results = ResultsQueue(clock=lambda: now)
+    results.start()
+    for now in (100.05, 100.10, 102.00, 102.05, 102.95):
+        results.take_all()
+    assert results.longest_wait == pytest.approx(1.9)
+    assert results.longest_wait_at == pytest.approx(0.1)
+
+
+def test_longest_wait_includes_the_start_and_the_end():
+    now = 100.0
+    results = ResultsQueue(clock=lambda: now)
+    results.start()
+    now = 100.5
+    results.take_all()
+    assert (results.longest_wait, results.longest_wait_at) == (0.5, 0)
+    now = 103.5
+    results.note_collection()
+    assert (results.longest_wait, results.longest_wait_at) == (3, 0.5)
+
+
+def test_collecting_works_without_timing():
+    results = ResultsQueue()
+    results.take_all()
+    assert (results.longest_wait, results.longest_wait_at) == (0, 0)
+
+
 def run_python(*args):
     return subprocess.run(
         [sys.executable, *args], cwd=Path(__file__).parent.parent, capture_output=True, text=True,

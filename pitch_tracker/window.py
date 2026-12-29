@@ -205,15 +205,24 @@ def show_window(audio_system=None, debug=False, melody=None, voice_delay=0.0):
     # Python's normal Ctrl+C error would get lost inside Qt, so close the window instead.
     previous_handler = signal.signal(signal.SIGINT, lambda *_: window.close())
     print(f"Listening at {session.sample_rate:.0f} Hz. Close the window to stop.")
+    results.start()
     try:
         with session.listening():
             window.show()
             app.exec()
+            # Count a wait that was still going when the window closed. After an error
+            # the window stops collecting on purpose, so that is not a wait.
+            if window.error is None:
+                results.note_collection()
     finally:
         signal.signal(signal.SIGINT, previous_handler)
         print(f"Run length: {session.run_seconds:.1f} s")
         session.print_counts()
         print(f"Dropped results: {results.dropped}")
+        print(
+            f"Longest wait to collect results: {1000 * results.longest_wait:.0f} ms,"
+            f" starting {results.longest_wait_at:.1f} s into the run"
+        )
         if song is not None:
             print(window.score_summary())
     if window.error is not None:

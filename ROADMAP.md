@@ -121,6 +121,14 @@ clear one. Noise is the median 70-200 Hz level on the lower note.
 - One capture with the mic moved, and one voice. The siren's lower note was about 280 Hz, up from about 265 Hz.
 
 ## Known issues
+- **The window can fall behind and drop results.** On 2026-12-29, a 38.9 s song run on WASAPI dropped 25 results, with
+  0 dropped blocks and 0 audio problems. That means the window stopped collecting for about 1.9 s (calculated).
+  The cause of those 25 drops was not found: the window was not resized in that run.
+  Fast resizing can cause the same thing. Resizing every 8 ms in a test stopped collection for up to 2.9 s, because
+  redrawing keeps the timer waiting. Startup, drawing, the end of the song, closing and moving the window all stayed
+  under 0.11 s.
+  The queue now holds 512 results (about 11 s) instead of 64, so a stall like that should lose nothing. On exit, the
+  window prints the longest wait and when it began, to help find the cause if it happens again.
 - **Low noise can make the pitch line drop to a lower note.** Noise at 70-200 Hz, probably breath on the mic,
   makes the true note score below 95% of a delay two or three times longer, so the detector picks that one.
   It can also hide a note completely.
