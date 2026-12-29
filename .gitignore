@@ -8,3 +8,5 @@ __pycache__/
 CLAUDE.local.md
 recordings/
 songs/private/
+soundfonts/
+*.sf2

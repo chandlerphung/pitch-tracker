@@ -21,3 +21,8 @@ def nearest_note(frequency):
     exact = note_number(frequency)
     number = round(exact)
     return note_name(number), 100 * (exact - number)
+
+
+def note_frequency(number):
+    """Return a MIDI note number's frequency in Hz."""
+    return 440 * 2 ** ((number - 69) / 12)
