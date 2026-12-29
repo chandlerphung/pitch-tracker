@@ -6,7 +6,8 @@ The pitch detection is written from scratch using autocorrelation.
 **Status:** early. It detects the pitch of generated tones, prints the notes in a WAV file over time,
 and has a first version of live microphone mode. Detection has been checked on generated sounds and
 one recording of one voice. Live mode has been tried with one voice on
-one computer, where the first pitch appeared about 190 to 220 ms after the voice started.
+one computer. The delay from the voice starting to the first pitch on screen was about 160 to 220 ms,
+depending on the audio system and terminal.
 See [ROADMAP.md](ROADMAP.md).
 
 ## Setup (Windows PowerShell, Python 3.12)
