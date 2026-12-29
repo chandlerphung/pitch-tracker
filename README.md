@@ -5,7 +5,7 @@ The pitch detection is written from scratch using autocorrelation.
 
 **Status:** early. It detects the pitch of generated tones, prints the notes in a WAV file over time,
 shows the note you sing into a microphone, and draws your pitch as a moving line in a window.
-It can also list the melody in a MIDI file, the first piece of karaoke mode. Nothing is scored yet.
+It can also scroll the melody from a MIDI file past your pitch line. Nothing is scored yet.
 Detection has been checked on generated sounds and one recording of one voice. Live mode has been tried with one voice on
 one computer. The delay from the voice starting to the first pitch on screen was about 160 to 220 ms,
 depending on the audio system and terminal.
@@ -27,6 +27,7 @@ python -m pitch_tracker --live --audio-system wasapi
 python -m pitch_tracker --window
 python -m pitch_tracker --melody songs/twinkle.mid
 python -m pitch_tracker --melody songs/twinkle.mid --transpose -5
+python -m pitch_tracker --window --melody songs/twinkle.mid
 python -m pytest
 ```
 WAV files must be 16-bit, mono or stereo.
@@ -44,6 +45,11 @@ pick one with `--track`. Where notes overlap, it keeps the highest and says how 
 `--transpose` shifts every note by that many semitones, to fit your voice. The melody has to stay between D2 and
 C6, which the detector can hear.
 `songs/twinkle.mid` was made by `songs/make_twinkle.py`.
+
+With `--window --melody`, target notes scroll left as amber bars, and your voice is the blue line. The white line in
+the middle is now. The song starts after a 3-second countdown and stops at the end so you can look at it. No music
+is played. If your voice looks late, `--voice-delay 100` draws it 100 ms earlier. If you sing an octave off, your
+line is out of view, but the large note name still shows what you sang.
 
 **Mic tip:** if the line suddenly drops to a much lower note, your breath may be hitting the mic. Try moving it
 15-20 cm away and off to one side, or use a pop filter.

@@ -71,15 +71,20 @@ class PitchLine:
         while self._points[0][0] < result.seconds - self.seconds_shown:
             self._points.popleft()
 
-    def points(self):
-        """Return (seconds before the newest result, note heights). NaN heights are gaps."""
+    def timed_points(self):
+        """Return (seconds, note heights). NaN heights are gaps."""
         if not self._points:
             return np.empty(0), np.empty(0)
         seconds, heights = np.array(self._points).T
-        return seconds - seconds[-1], heights
+        return seconds, heights
+
+    def points(self):
+        """Like timed_points, but with seconds counted back from the newest result."""
+        seconds, heights = self.timed_points()
+        return seconds - seconds[-1:], heights
 
 
-def axis_labels():
-    """Return (height, name) for each natural note; all 49 names would be cramped."""
-    names = [(number, note_name(number)) for number in range(LOWEST_NOTE, HIGHEST_NOTE + 1)]
+def axis_labels(lowest=LOWEST_NOTE, highest=HIGHEST_NOTE):
+    """Return (height, name) for each natural note; naming every note would be cramped."""
+    names = [(number, note_name(number)) for number in range(lowest, highest + 1)]
     return [(number, name) for number, name in names if "#" not in name]

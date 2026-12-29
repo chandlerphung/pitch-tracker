@@ -5,6 +5,7 @@ Import this only for window mode: it needs PySide6, pyqtgraph and a microphone.
 
 import signal
 import threading
+import time
 
 # pyqtgraph uses whichever Qt package is already imported, so PySide6 comes first.
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -15,17 +16,19 @@ from .microphone import LiveSession
 from .pitch_line import (
     HIGHEST_NOTE, LOWEST_NOTE, SECONDS_SHOWN, PitchLine, Result, ResultsQueue, axis_labels,
 )
+from .song_view import FUTURE_SHOWN, PAST_SHOWN, SongView, countdown_text
 from .tracker import HOP
 
 REDRAW_MS = 33  # about 30 times a second
 
 
 class PitchWindow(QtWidgets.QWidget):
-    def __init__(self, session, results, capture=None):
+    def __init__(self, session, results, capture=None, song=None):
         super().__init__()
         self.session = session
         self.results = results
         self.capture = capture
+        self.song = song
         self.line = PitchLine(HOP / session.sample_rate)
         self.error = None
 
@@ -46,10 +49,22 @@ class PitchWindow(QtWidgets.QWidget):
         plot.setMouseEnabled(x=False, y=False)
         plot.setMenuEnabled(False)
         plot.hideButtons()
-        plot.setXRange(-SECONDS_SHOWN, 0, padding=0)
-        # Without some room at each end, the C2 and C6 labels are not drawn.
-        plot.setYRange(LOWEST_NOTE - 1, HIGHEST_NOTE + 1, padding=0)
-        plot.getAxis("left").setTicks([axis_labels()])
+        if song is None:
+            plot.setXRange(-SECONDS_SHOWN, 0, padding=0)
+            # Without some room at each end, the C2 and C6 labels are not drawn.
+            plot.setYRange(LOWEST_NOTE - 1, HIGHEST_NOTE + 1, padding=0)
+            plot.getAxis("left").setTicks([axis_labels()])
+        else:
+            lowest, highest = song.note_range()
+            plot.setXRange(-PAST_SHOWN, FUTURE_SHOWN, padding=0)
+            plot.setYRange(lowest, highest, padding=0)
+            plot.getAxis("left").setTicks([axis_labels(lowest, highest)])
+            # The outline keeps repeated notes from looking like one long note.
+            self.bars = pg.BarGraphItem(
+                x0=[], x1=[], y0=[], y1=[], brush="#c98a1b", pen=pg.mkPen("#000000", width=2)
+            )
+            plot.addItem(self.bars)
+            plot.addItem(pg.InfiniteLine(pos=0, angle=90, pen=pg.mkPen("#ffffff", width=2)))
         plot.setLabel("bottom", "Seconds")
         plot.showGrid(x=True, y=True, alpha=0.3)
         # "finite" breaks the line at NaN heights, which mark the gaps.
@@ -98,7 +113,9 @@ class PitchWindow(QtWidgets.QWidget):
             return
 
         waiting = self.results.take_all()
-        if waiting:
+        if self.song is not None:
+            self.draw_song(waiting)
+        elif waiting:
             for result in waiting:
                 self.line.add(result)
             self.note_label.setText(waiting[-1].note or "-")
@@ -112,13 +129,37 @@ class PitchWindow(QtWidgets.QWidget):
             self.error_label.setText(f"Stopped: {error}")
             self.error_label.show()
 
+    def draw_song(self, waiting):
+        clock = time.perf_counter()
+        # Once the song is over the picture stays still, so new sound is ignored.
+        if waiting and self.song.now(clock) < self.song.stop_at:
+            for result in waiting:
+                self.line.add(result)
+            self.song.clock.heard(waiting[-1].seconds, clock)
+            self.note_label.setText(waiting[-1].note or "-")
+        now = self.song.now(clock)
+        if now < 0:
+            self.note_label.setText(countdown_text(now))
+        elif now >= self.song.stop_at:
+            self.note_label.setText("Done")
+
+        bars = self.song.bars(now)
+        self.bars.setOpts(
+            x0=[left for left, _, _ in bars], x1=[right for _, right, _ in bars],
+            y0=[number - 0.4 for _, _, number in bars], y1=[number + 0.4 for _, _, number in bars],
+        )
+        self.curve.setData(*self.song.voice(*self.line.timed_points(), now))
+
     def closeEvent(self, event):
         self.timer.stop()
         super().closeEvent(event)
 
 
-def show_window(audio_system=None, debug=False):
-    """Show the pitch line until the window is closed."""
+def show_window(audio_system=None, debug=False, melody=None, voice_delay=0.0):
+    """Show the pitch line until the window is closed.
+
+    melody is a list of notes to scroll past. voice_delay is in seconds.
+    """
     results = ResultsQueue()
     capture = DebugCapture() if debug else None
     latest_note = None
@@ -137,7 +178,8 @@ def show_window(audio_system=None, debug=False):
 
     session = LiveSession(audio_system, on_pitch, on_shown=keep_chunk if debug else None)
     app = QtWidgets.QApplication([])
-    window = PitchWindow(session, results, capture)
+    song = SongView(melody, voice_delay) if melody else None
+    window = PitchWindow(session, results, capture, song)
     # Python's normal Ctrl+C error would get lost inside Qt, so close the window instead.
     previous_handler = signal.signal(signal.SIGINT, lambda *_: window.close())
     print(f"Listening at {session.sample_rate:.0f} Hz. Close the window to stop.")

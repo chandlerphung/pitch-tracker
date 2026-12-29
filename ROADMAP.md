@@ -57,6 +57,11 @@ Record each choice and why. This is interview prep.
   included. Accepting any octave would also hide real mistakes, including the detector's own octave errors.
 - Melodies have to stay between D2 and C6. The detector hears those two correctly even when sung 50 cents flat or
   sharp (checked with generated tones). C#6 reads an octave too low when sung 50 cents sharp, so it is left out.
+- The now line is in the middle of the song window, with 5 seconds either side, because singers mostly know the
+  song and want to review what they just sang.
+- The song and the voice share one clock: the microphone's sample count. The voice line was already timed by it, so
+  the two can't drift apart. The computer's clock only smooths the scrolling between bursts of sound. This works
+  because no music is played; backing audio would run on the speakers' own clock and need a new decision.
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).
