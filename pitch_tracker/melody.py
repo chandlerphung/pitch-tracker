@@ -5,9 +5,16 @@ from typing import NamedTuple
 
 import mido
 
+from .notes import note_name
+
 DEFAULT_TEMPO = 500_000  # microseconds per beat (120 BPM), used until a file sets its own
 DRUM_CHANNEL = 9         # MIDI's channel 10; its note numbers mean drums, not pitches
 SHORTEST_PIECE = 0.05    # seconds; a shorter leftover from cutting is too brief to sing
+
+# The detector hears these correctly even half a semitone flat or sharp.
+# C#6 is just in its range, but reads an octave too low when sung sharp.
+LOWEST_HEARD = 38   # D2
+HIGHEST_HEARD = 84  # C6
 
 
 class Note(NamedTuple):
@@ -164,3 +171,32 @@ def keep_highest(notes):
         if index in whole or end - start >= SHORTEST_PIECE - 1e-9
     ]
     return Melody(kept, cut=len(notes) - len(whole), dropped=len(pieces) - len(kept))
+
+
+def range_problem(notes, steps=0):
+    """Return a message if any note, once shifted, is one the detector can't hear, else None."""
+    bad = next((n for n in notes if not LOWEST_HEARD <= n.number + steps <= HIGHEST_HEARD), None)
+    if bad is None:
+        return None
+
+    change = f"would become {note_name(bad.number + steps)}," if steps else "is"
+    problem = (
+        f"{note_name(bad.number)} at {bad.start:.2f} s {change} outside the range the detector"
+        f" can hear ({note_name(LOWEST_HEARD)} to {note_name(HIGHEST_HEARD)})."
+    )
+    numbers = [note.number for note in notes]
+    lowest_shift = LOWEST_HEARD - min(numbers)
+    highest_shift = HIGHEST_HEARD - max(numbers)
+    if lowest_shift > highest_shift:
+        return f"{problem} This melody covers too many notes to fit with any --transpose."
+    if lowest_shift == highest_shift:
+        return f"{problem} This melody only fits with --transpose {lowest_shift}."
+    return f"{problem} This melody fits with --transpose from {lowest_shift} to {highest_shift}."
+
+
+def transpose(notes, steps):
+    """Shift every note by a number of semitones, leaving the timing alone."""
+    problem = range_problem(notes, steps)
+    if problem:
+        raise ValueError(problem)
+    return [note._replace(number=note.number + steps) for note in notes]

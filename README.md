@@ -26,6 +26,7 @@ python -m pitch_tracker --live
 python -m pitch_tracker --live --audio-system wasapi
 python -m pitch_tracker --window
 python -m pitch_tracker --melody songs/twinkle.mid
+python -m pitch_tracker --melody songs/twinkle.mid --transpose -5
 python -m pytest
 ```
 WAV files must be 16-bit, mono or stereo.
@@ -40,6 +41,8 @@ anything above about 1115 Hz (just over C#6) was shown an octave too low.
 
 Melody mode prints each note's start, length and name. If several tracks have notes, it lists them so you can
 pick one with `--track`. Where notes overlap, it keeps the highest and says how many it cut. Drums are ignored.
+`--transpose` shifts every note by that many semitones, to fit your voice. The melody has to stay between D2 and
+C6, which the detector can hear.
 `songs/twinkle.mid` was made by `songs/make_twinkle.py`.
 
 **Mic tip:** if the line suddenly drops to a much lower note, your breath may be hitting the mic. Try moving it

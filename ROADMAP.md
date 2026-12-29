@@ -53,6 +53,10 @@ Record each choice and why. This is interview prep.
 - Where MIDI notes overlap, keep the highest at each moment, since the melody is usually on top. A lower note is
   cut rather than removed, because many files let notes overlap slightly. Leftover pieces under 50 ms are dropped.
   Known limit: a melody that sits below its accompaniment in the same track comes out wrong.
+- Singers change the key to fit their voice with `--transpose`, so scoring will compare exact notes, octave
+  included. Accepting any octave would also hide real mistakes, including the detector's own octave errors.
+- Melodies have to stay between D2 and C6. The detector hears those two correctly even when sung 50 cents flat or
+  sharp (checked with generated tones). C#6 reads an octave too low when sung 50 cents sharp, so it is left out.
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).

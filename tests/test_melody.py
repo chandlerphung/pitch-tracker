@@ -5,7 +5,12 @@ from pathlib import Path
 import mido
 import pytest
 
-from pitch_tracker.melody import Note, choose_track, keep_highest, load_tracks
+from pitch_tracker.detector import detect_pitch
+from pitch_tracker.melody import (
+    HIGHEST_HEARD, LOWEST_HEARD, Note, choose_track, keep_highest, load_tracks, range_problem, transpose,
+)
+from pitch_tracker.notes import note_number
+from pitch_tracker.tone import make_tone
 
 PROJECT = Path(__file__).parent.parent
 BEAT = 480
@@ -192,6 +197,7 @@ def test_no_notes_is_a_clear_error(path, events):
 
 @pytest.mark.parametrize("options, message", [
     (["--track", "1"], "--track only works with --melody"),
+    (["--transpose", "2"], "--transpose only works with --melody"),
     (["--melody", "a.mid", "--live"], "--melody cannot be combined"),
     (["--melody", "a.mid", "440"], "--melody cannot be combined"),
 ])
@@ -210,3 +216,63 @@ def test_twinkle():
     assert max(n.number for n in melody.notes) == 57
     # 48 beats at 100 BPM.
     assert melody.notes[-1].end == pytest.approx(28.8)
+
+
+@pytest.mark.parametrize("steps", [-7, 0, 5])
+def test_transpose_shifts_notes_but_not_timing(steps):
+    notes = [Note(0, 1, 60), Note(1.5, 2, 67)]
+    assert transpose(notes, steps) == [Note(0, 1, 60 + steps), Note(1.5, 2, 67 + steps)]
+
+
+def test_transpose_allows_exactly_the_range_the_detector_hears():
+    notes = [Note(0, 1, 60), Note(1, 2, 72)]
+    assert min(n.number for n in transpose(notes, -22)) == LOWEST_HEARD
+    assert max(n.number for n in transpose(notes, 12)) == HIGHEST_HEARD
+
+    with pytest.raises(ValueError) as low:
+        transpose(notes, -23)
+    assert str(low.value) == (
+        "C4 at 0.00 s would become C#2, outside the range the detector can hear (D2 to C6)."
+        " This melody fits with --transpose from -22 to 12."
+    )
+    with pytest.raises(ValueError, match="C5 at 1.00 s would become C#6, outside"):
+        transpose(notes, 13)
+
+
+def test_range_advice_when_little_or_nothing_fits():
+    widest = [Note(0, 1, 30), Note(1, 2, 76)]
+    assert "only fits with --transpose 8" in range_problem(widest)
+    assert range_problem(transpose(widest, 8)) is None
+    assert "too many notes to fit" in range_problem([Note(0, 1, 30), Note(1, 2, 77)])
+
+
+@pytest.mark.parametrize("sample_rate", [44100, 48000])
+@pytest.mark.parametrize("number", [LOWEST_HEARD, HIGHEST_HEARD])
+@pytest.mark.parametrize("cents", [-50, 0, 50])
+def test_detector_really_hears_the_ends_of_the_range(sample_rate, number, cents):
+    sung = number + cents / 100
+    tone = make_tone(440 * 2 ** ((sung - 69) / 12), 0.1, sample_rate)[:2048]
+    assert note_number(detect_pitch(tone, sample_rate)) == pytest.approx(sung, abs=0.05)
+
+
+def test_transpose_from_the_command_line(path):
+    save(path, note(60, 0, 2))
+    shifted = run_app("--melody", path, "--transpose", "-5").stdout
+    assert "Transposed by -5" in shifted
+    assert shifted.splitlines()[-1].split() == ["0.00", "1.00", "G3"]
+
+    too_high = run_app("--melody", path, "--transpose", "30")
+    assert too_high.returncode == 2
+    assert "C4 at 0.00 s would become F#6" in too_high.stderr
+
+
+def test_file_already_out_of_range_is_listed_with_a_warning(path):
+    save(path, note(36, 0, 2))
+    listed = run_app("--melody", path)
+    assert listed.returncode == 0
+    assert "Warning: C2 at 0.00 s is outside" in listed.stdout
+    assert "--transpose from 2 to 48" in listed.stdout
+    assert listed.stdout.splitlines()[-1].split() == ["0.00", "1.00", "C2"]
+
+    # Asking for a shift makes it an error, even a shift of nothing.
+    assert run_app("--melody", path, "--transpose", "0").returncode == 2

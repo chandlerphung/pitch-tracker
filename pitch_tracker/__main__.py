@@ -6,7 +6,7 @@ Usage: python -m pitch_tracker 440
        python -m pitch_tracker --file recording.wav
        python -m pitch_tracker --live [--audio-system mme|wasapi]
        python -m pitch_tracker --window [--audio-system mme|wasapi] [--debug]
-       python -m pitch_tracker --melody song.mid [--track 2]
+       python -m pitch_tracker --melody song.mid [--track 2] [--transpose -5]
 """
 
 import argparse
@@ -41,9 +41,9 @@ def show_file(path):
             print(f"{seconds:7.2f}s  {pitch:7.2f} Hz  {note}")
 
 
-def show_melody(path, track_number):
+def show_melody(path, track_number, steps):
     # Imported here so the other modes work without mido.
-    from .melody import choose_track, keep_highest, load_tracks
+    from .melody import choose_track, keep_highest, load_tracks, range_problem, transpose
 
     tracks = load_tracks(path)
     track = choose_track(tracks, track_number)
@@ -56,12 +56,19 @@ def show_melody(path, track_number):
         return
 
     melody = keep_highest(track.notes)
-    print(f"Track {track.number}: {track.name}, {len(melody.notes)} notes")
+    notes = melody.notes if steps is None else transpose(melody.notes, steps)
+    print(f"Track {track.number}: {track.name}, {len(notes)} notes")
     if melody.cut:
         print(f"Notes cut to keep the highest: {melody.cut}")
         print(f"Leftover pieces under 50 ms dropped: {melody.dropped}")
+    if steps is not None:
+        print(f"Transposed by {steps:+d}")
+    else:
+        problem = range_problem(notes)
+        if problem:
+            print(f"Warning: {problem}")
     print("Start (s)  Length (s)  Note")
-    for start, end, number in melody.notes:
+    for start, end, number in notes:
         print(f"{start:9.2f}  {end - start:10.2f}  {note_name(number)}")
 
 
@@ -79,6 +86,10 @@ parser.add_argument(
 )
 parser.add_argument("--melody", help="MIDI file whose notes to list")
 parser.add_argument("--track", type=int, help="track number to use with --melody")
+parser.add_argument(
+    "--transpose", type=int, metavar="N",
+    help="with --melody, shift every note by N semitones (can be negative)",
+)
 args = parser.parse_args()
 
 if args.live and (args.frequency is not None or args.file is not None):
@@ -95,6 +106,8 @@ if args.melody is not None and (
     parser.error("--melody cannot be combined with other modes")
 if args.track is not None and args.melody is None:
     parser.error("--track only works with --melody")
+if args.transpose is not None and args.melody is None:
+    parser.error("--transpose only works with --melody")
 if args.frequency is not None and args.file is not None:
     parser.error("give a frequency or a file, not both")
 
@@ -113,7 +126,7 @@ elif args.window:
         parser.error(str(error))
 elif args.melody is not None:
     try:
-        show_melody(args.melody, args.track)
+        show_melody(args.melody, args.track, args.transpose)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 elif args.file is not None:
