@@ -28,6 +28,7 @@ python -m pitch_tracker --window
 python -m pitch_tracker --melody songs/twinkle.mid
 python -m pitch_tracker --melody songs/twinkle.mid --transpose -5
 python -m pitch_tracker --window --melody songs/twinkle.mid
+python -m pitch_tracker --window --melody songs/twinkle.mid --play --keep-melody --audio-system wasapi
 python -m pytest
 ```
 WAV files must be 16-bit, mono or stereo.
@@ -47,9 +48,21 @@ C6, which the detector can hear.
 `songs/twinkle.mid` was made by `songs/make_twinkle.py`.
 
 With `--window --melody`, target notes scroll left as amber bars, and your voice is the blue line. The white line in
-the middle is now. The song starts after a 3-second countdown and stops at the end so you can look at it. No music
-is played. If your voice looks late, `--voice-delay 100` draws it 100 ms earlier. If you sing an octave off, your
+the middle is now. The song starts after a 3-second countdown and stops at the end so you can look at it.
+If your voice looks late, `--voice-delay 100` draws it 100 ms earlier. If you sing an octave off, your
 line is out of view, but the large note name still shows what you sang.
+
+With `--play`, you also hear the music: every track except the melody, or every track with `--keep-melody`. The first
+melody note plays once in the countdown. `--transpose` shifts everything except drums. It needs `--audio-system wasapi`
+and plays through Windows' default output. **Wear headphones**, or the mic will hear the music and score it as your voice.
+Use wired ones if you can: Bluetooth adds a delay, so the music may sound later than the bars. How closely the music
+and bars match over a whole song has not been measured yet.
+
+`--play` also needs two free downloads that are not in this repo:
+1. [FluidSynth](https://github.com/FluidSynth/fluidsynth/releases) (tested with 2.6.4): unzip the `win10-x64` file and
+   add its `bin` folder to your user PATH, then restart your terminal.
+2. [GeneralUser GS](https://schristiancollins.com/generaluser.php), a 32 MB SoundFont: save it as
+   `soundfonts/GeneralUser-GS.sf2`.
 
 The score has two numbers. Accuracy is how much of your singing was within 40 cents of the target note, in the same
 octave. While your line is inside a bar, you are scoring hits. Coverage is how much of the target notes you sang at all. Rests and lost sound don't count. Set

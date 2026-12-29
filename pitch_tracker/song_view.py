@@ -58,17 +58,20 @@ class MicClock:
 class SongView:
     """Places a melody and a voice around the now line, both timed by the microphone."""
 
-    def __init__(self, notes, voice_delay=0.0):
+    def __init__(self, notes, voice_delay=0.0, waits_for_music=False):
         self.notes = notes
         self.voice_delay = voice_delay
         self.clock = MicClock()
+        self.waits_for_music = waits_for_music
+        self.music_start = None  # mic sample time when the music's countdown started
         # The voice arrives late by voice_delay, so wait for the end of it too.
         self.length = max(note.end for note in notes)
         self.stop_at = self.length + AFTER_LAST_NOTE + voice_delay
 
     def song_time(self, sample_seconds):
         """Convert sample time to song time. The song starts after the countdown."""
-        return sample_seconds - self.clock.first - COUNTDOWN
+        start = self.clock.first if self.music_start is None else self.music_start
+        return sample_seconds - start - COUNTDOWN
 
     def voice_time(self, sample_seconds):
         """Return the song time a sound was meant for. Both drawing and scoring use this."""
@@ -81,9 +84,10 @@ class SongView:
     def now(self, computer_seconds):
         """Return the song time at the now line. It stops moving once the song is over."""
         sample_seconds = self.clock.now(computer_seconds)
-        if sample_seconds is None:
+        if sample_seconds is None or (self.waits_for_music and self.music_start is None):
             return -COUNTDOWN
-        return min(self.song_time(sample_seconds), self.stop_at)
+        # Music that is on its way to the headphones hasn't started yet.
+        return max(-COUNTDOWN, min(self.song_time(sample_seconds), self.stop_at))
 
     def bars(self, now):
         """Return (left edge, right edge, note number) for each note in view.

@@ -7,6 +7,7 @@ Usage: python -m pitch_tracker 440
        python -m pitch_tracker --live [--audio-system mme|wasapi]
        python -m pitch_tracker --window [--audio-system mme|wasapi] [--debug]
        python -m pitch_tracker --window --melody song.mid [--voice-delay 100]
+       python -m pitch_tracker --window --melody song.mid --play --audio-system wasapi
        python -m pitch_tracker --melody song.mid [--track 2] [--transpose -5]
 """
 
@@ -89,6 +90,16 @@ def open_window(args):
         options["voice_delay"] = (args.voice_delay or 0) / 1000
         if options["melody"] is None:
             return
+    if args.play:
+        from .backing import backing_midi
+        from .melody import choose_track, load_tracks
+        from .synth import find_synth
+
+        find_synth()  # so that a missing program shows up before the window opens
+        track = choose_track(load_tracks(args.melody), args.track)
+        options["backing"] = backing_midi(
+            args.melody, track.number, args.transpose or 0, args.keep_melody
+        )
     from .window import show_window
 
     show_window(args.audio_system, **options)
@@ -110,11 +121,18 @@ parser.add_argument("--melody", help="MIDI file whose notes to list, or to scrol
 parser.add_argument("--track", type=int, help="track number to use with --melody")
 parser.add_argument(
     "--transpose", type=int, metavar="N",
-    help="with --melody, shift every note by N semitones (can be negative)",
+    help="with --melody, shift every note except drums by N semitones (can be negative)",
 )
 parser.add_argument(
     "--voice-delay", type=float, metavar="MS",
     help="with --window and --melody, draw the voice this much earlier (0 to 1000 ms, default 0)",
+)
+parser.add_argument(
+    "--play", action="store_true",
+    help="with --window and --melody, play the rest of the song (needs --audio-system wasapi)",
+)
+parser.add_argument(
+    "--keep-melody", action="store_true", help="with --play, play the melody's track too"
 )
 args = parser.parse_args()
 
@@ -135,6 +153,13 @@ if args.voice_delay is not None:
         parser.error("--voice-delay only works with --window and --melody")
     if not 0 <= args.voice_delay <= 1000:
         parser.error("--voice-delay must be between 0 and 1000 ms")
+if args.play and not (args.window and args.melody is not None):
+    parser.error("--play only works with --window and --melody")
+if args.play and args.audio_system != "wasapi":
+    # With MME, microphone timestamps can be wrong, so the bars might not match the music.
+    parser.error("--play needs --audio-system wasapi")
+if args.keep_melody and not args.play:
+    parser.error("--keep-melody only works with --play")
 if args.track is not None and args.melody is None:
     parser.error("--track only works with --melody")
 if args.transpose is not None and args.melody is None:

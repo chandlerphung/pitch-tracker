@@ -6,30 +6,36 @@ Import this only for window mode: it needs PySide6, pyqtgraph and a microphone.
 import signal
 import threading
 import time
+from contextlib import nullcontext
 
 # pyqtgraph uses whichever Qt package is already imported, so PySide6 comes first.
 from PySide6 import QtCore, QtGui, QtWidgets
 import pyqtgraph as pg
 
 from .debug_capture import SECONDS_KEPT, Chunk, DebugCapture, save_capture
+from .live import BLOCK_SIZE
 from .microphone import LiveSession
+from .music_sync import MusicSync
 from .pitch_line import (
     HIGHEST_NOTE, LOWEST_NOTE, SECONDS_SHOWN, PitchLine, Result, ResultsQueue, axis_labels,
 )
 from .score import HIT_CENTS, Score, summary
-from .song_view import FUTURE_SHOWN, PAST_SHOWN, SongView, countdown_text
+from .song_view import COUNTDOWN, FUTURE_SHOWN, PAST_SHOWN, SongView, countdown_text
 from .tracker import HOP
 
 REDRAW_MS = 33  # about 30 times a second
+SYNC_SECONDS = 1  # of the countdown, spent lining the bars up with the music
 
 
 class PitchWindow(QtWidgets.QWidget):
-    def __init__(self, session, results, capture=None, song=None):
+    def __init__(self, session, results, capture=None, song=None, player=None, sync=None):
         super().__init__()
         self.session = session
         self.results = results
         self.capture = capture
         self.song = song
+        self.player = player
+        self.sync = sync
         self.line = PitchLine(HOP / session.sample_rate)
         self.error = None
 
@@ -134,11 +140,24 @@ class PitchWindow(QtWidgets.QWidget):
 
         try:
             self.session.check()
+            if self.player is not None:
+                self.player.check()
+                self.follow_music()
         except Exception as error:
             self.error = error
+            if self.player is not None:
+                self.player.stop()
             self.note_label.setText("-")
             self.error_label.setText(f"Stopped: {error}")
             self.error_label.show()
+
+    def follow_music(self):
+        """Move the bars to where the music really started.
+
+        This stops early in the countdown, so the bars never shift during the song.
+        """
+        if self.song_now < SYNC_SECONDS - COUNTDOWN:
+            self.song.music_start = self.sync.music_start(self.player.timings)
 
     def draw_song(self, waiting):
         clock = time.perf_counter()
@@ -177,14 +196,26 @@ class PitchWindow(QtWidgets.QWidget):
         super().closeEvent(event)
 
 
-def show_window(audio_system=None, debug=False, melody=None, voice_delay=0.0):
+def show_window(audio_system=None, debug=False, melody=None, voice_delay=0.0, backing=None):
     """Show the pitch line until the window is closed.
 
     melody is a list of notes to scroll past. voice_delay is in seconds.
+    backing is a MIDI file object to play along with the melody.
     """
     results = ResultsQueue()
     capture = DebugCapture() if debug else None
     latest_note = None
+    player = sync = None
+    if backing is not None:
+        # Imported here so that everything else works without them.
+        from .player import MusicPlayer, find_output
+        from .synth import add_countdown, render
+
+        output = find_output()
+        print("Preparing the music...")
+        sound = render(backing, output["default_samplerate"])
+        sound = add_countdown(sound, melody[0].number, output["default_samplerate"])
+        player = MusicPlayer(sound, output)
 
     def on_pitch(pitch, note):
         nonlocal latest_note
@@ -198,16 +229,27 @@ def show_window(audio_system=None, debug=False, melody=None, voice_delay=0.0):
             tracker.dropped_blocks, tracker.audio_problems, tracker.latest_chunk,
         ))
 
-    session = LiveSession(audio_system, on_pitch, on_shown=keep_chunk if debug else None)
+    def on_shown(times, pitch):
+        if sync is not None:
+            sync.heard(times, session.tracker.chunk_time)
+        if debug:
+            keep_chunk(times, pitch)
+
+    session = LiveSession(audio_system, on_pitch, on_shown=on_shown if debug or player else None)
+    if player is not None:
+        sync = MusicSync(BLOCK_SIZE / session.sample_rate, player.sample_rate)
     app = QtWidgets.QApplication([])
-    song = SongView(melody, voice_delay) if melody else None
-    window = PitchWindow(session, results, capture, song)
+    song = SongView(melody, voice_delay, waits_for_music=player is not None) if melody else None
+    window = PitchWindow(session, results, capture, song, player, sync)
     # Python's normal Ctrl+C error would get lost inside Qt, so close the window instead.
     previous_handler = signal.signal(signal.SIGINT, lambda *_: window.close())
     print(f"Listening at {session.sample_rate:.0f} Hz. Close the window to stop.")
+    if player is not None:
+        print(f"Playing through {output['name']}.")
+        print("Wear headphones, or the microphone will hear the music and score it as your voice.")
     results.start()
     try:
-        with session.listening():
+        with session.listening(), player.playing() if player is not None else nullcontext():
             window.show()
             app.exec()
             # Count a wait that was still going when the window closed. After an error
@@ -218,6 +260,8 @@ def show_window(audio_system=None, debug=False, melody=None, voice_delay=0.0):
         signal.signal(signal.SIGINT, previous_handler)
         print(f"Run length: {session.run_seconds:.1f} s")
         session.print_counts()
+        if player is not None:
+            print(f"Music output problems: {player.problems}")
         print(f"Dropped results: {results.dropped}")
         print(
             f"Longest wait to collect results: {1000 * results.longest_wait:.0f} ms,"

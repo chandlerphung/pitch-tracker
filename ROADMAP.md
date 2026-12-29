@@ -60,8 +60,15 @@ Record each choice and why. This is interview prep.
 - The now line is in the middle of the song window, with 5 seconds either side, because singers mostly know the
   song and want to review what they just sang.
 - The song and the voice share one clock: the microphone's sample count. The voice line was already timed by it, so
-  the two can't drift apart. The computer's clock only smooths the scrolling between bursts of sound. This works
-  because no music is played; backing audio would run on the speakers' own clock and need a new decision.
+  the two can't drift apart. The computer's clock only smooths the scrolling between bursts of sound.
+- Backing music: the mic stays the clock for the bars and score. The music runs on the headphones' own clock, so the
+  bars are lined up with it once, early in the countdown, using the times the audio system gives for both. The two
+  could still drift apart during a song. That is not measured yet, so nothing corrects for it.
+- The whole song is turned into sound before the countdown, so the output callback only copies the next block.
+- FluidSynth is run as a separate program, which avoids a new Python package. The SoundFont is not in Git: it is 32 MB,
+  and its author can't be sure where every sample came from.
+- `--play` needs WASAPI, because MME's timestamps on my mic restart every five blocks. WASAPI's capture times are wrong
+  on my mic too (later than the moment the sound arrives), so the time each block arrives is used instead.
 - Score in two numbers, so that missing a note and singing it wrong look different. Accuracy = hits / results where I
   sang. Coverage = results where I sang / all results during target notes. Every result counts the same, so long notes
   weigh more. If nothing was sung, accuracy says so, because 0% would mean singing it all wrong.
