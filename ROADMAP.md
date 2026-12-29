@@ -52,13 +52,16 @@ notes confirmed by ear. The hop is half the chunk size. Only chunks fully inside
 - Times are for detecting one sung chunk (5 passes, WSL2, Intel i5-13400F). They are not mic latency.
 - Run it with `python -m benchmarks.chunk_size`. The recording is not in the repo.
 
-**Live delay, 2026-12-28.** From the start of the voice to the first pitch on screen, timed from phone
-video at 60 fps. One voice, one computer, Blue Yeti USB mic. Roughly +/-15 ms.
+**Live run, 2026-12-28.** 476.8 s on MME, with 0 dropped blocks and 0 audio problems. App only, from sound arriving
+to the note being printed: average 5.6 ms, 95% within 10.9 ms.
 
-| Setup | Notes | Voice to screen | After removing voice settling + chunk filling |
+**Voice to screen, 2026-12-28.** From the start of the voice to the first pitch on screen, timed from
+60 fps phone video. One voice, one computer, Blue Yeti USB mic. Roughly +/-15 ms.
+
+| Setup | Notes | Total | Without voice settling + chunk filling |
 |---|---|---|---|
-| MME, VS Code | 12 | 220 ms | 139 ms |
-| WASAPI, VS Code (two runs) | 21 | 181 ms | 116 ms |
+| MME, VS Code terminal | 12 | 220 ms | 139 ms |
+| WASAPI, VS Code terminal | 21 | 181 ms | 116 ms |
 | WASAPI, Windows PowerShell | 13 | 163 ms | 92 ms |
 
 - Voice settling and chunk filling were estimated by running our detector on the video's sound.
