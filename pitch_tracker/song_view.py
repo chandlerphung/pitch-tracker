@@ -63,11 +63,20 @@ class SongView:
         self.voice_delay = voice_delay
         self.clock = MicClock()
         # The voice arrives late by voice_delay, so wait for the end of it too.
-        self.stop_at = max(note.end for note in notes) + AFTER_LAST_NOTE + voice_delay
+        self.length = max(note.end for note in notes)
+        self.stop_at = self.length + AFTER_LAST_NOTE + voice_delay
 
     def song_time(self, sample_seconds):
         """Convert sample time to song time. The song starts after the countdown."""
         return sample_seconds - self.clock.first - COUNTDOWN
+
+    def voice_time(self, sample_seconds):
+        """Return the song time a sound was meant for. Both drawing and scoring use this."""
+        return self.song_time(sample_seconds) - self.voice_delay
+
+    def finished(self, now):
+        """Return whether the voice for the whole song has arrived."""
+        return now - self.voice_delay >= self.length
 
     def now(self, computer_seconds):
         """Return the song time at the now line. It stops moving once the song is over."""
@@ -91,7 +100,7 @@ class SongView:
         """Return the voice line's points, in seconds from the now line and never right of it."""
         if len(sample_seconds) == 0:
             return sample_seconds, heights
-        x = self.song_time(np.asarray(sample_seconds)) - self.voice_delay - now
+        x = self.voice_time(np.asarray(sample_seconds)) - now
         visible = x <= 0
         return x[visible], np.asarray(heights)[visible]
 

@@ -16,6 +16,7 @@ from .microphone import LiveSession
 from .pitch_line import (
     HIGHEST_NOTE, LOWEST_NOTE, SECONDS_SHOWN, PitchLine, Result, ResultsQueue, axis_labels,
 )
+from .score import HIT_CENTS, Score, summary
 from .song_view import FUTURE_SHOWN, PAST_SHOWN, SongView, countdown_text
 from .tracker import HOP
 
@@ -38,6 +39,14 @@ class PitchWindow(QtWidgets.QWidget):
         self.note_label = QtWidgets.QLabel("-")
         self.note_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         self.note_label.setStyleSheet("font-size: 72px; font-weight: bold;")
+
+        if song is not None:
+            self.score = Score(song.notes)
+            self.song_now = song.now(0)
+            # The space keeps the layout from jumping when the first score appears.
+            self.score_label = QtWidgets.QLabel(" ")
+            self.score_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+            self.score_label.setStyleSheet("font-size: 22px;")
 
         self.error_label = QtWidgets.QLabel()
         self.error_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
@@ -72,6 +81,8 @@ class PitchWindow(QtWidgets.QWidget):
 
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(self.note_label)
+        if song is not None:
+            layout.addWidget(self.score_label)
         layout.addWidget(self.error_label)
         layout.addWidget(plot, stretch=1)
 
@@ -133,22 +144,33 @@ class PitchWindow(QtWidgets.QWidget):
         clock = time.perf_counter()
         # Once the song is over the picture stays still, so new sound is ignored.
         if waiting and self.song.now(clock) < self.song.stop_at:
+            self.song.clock.heard(waiting[-1].seconds, clock)
             for result in waiting:
                 self.line.add(result)
-            self.song.clock.heard(waiting[-1].seconds, clock)
+                self.score.add(self.song.voice_time(result.seconds), result.pitch)
+            if self.score.results:
+                self.score_label.setText(self.score.text())
             self.note_label.setText(waiting[-1].note or "-")
-        now = self.song.now(clock)
+        now = self.song_now = self.song.now(clock)
         if now < 0:
             self.note_label.setText(countdown_text(now))
         elif now >= self.song.stop_at:
             self.note_label.setText("Done")
+            self.score_label.setText(self.score_summary())
 
         bars = self.song.bars(now)
+        # Bars are as tall as the hit range, so a line inside its bar is a hit.
+        reach = HIT_CENTS / 100
         self.bars.setOpts(
             x0=[left for left, _, _ in bars], x1=[right for _, right, _ in bars],
-            y0=[number - 0.4 for _, _, number in bars], y1=[number + 0.4 for _, _, number in bars],
+            y0=[number - reach for _, _, number in bars],
+            y1=[number + reach for _, _, number in bars],
         )
         self.curve.setData(*self.song.voice(*self.line.timed_points(), now))
+
+    def score_summary(self):
+        stopped_at = None if self.song.finished(self.song_now) else self.song_now
+        return summary(self.score, self.song.voice_delay, stopped_at, self.song.length)
 
     def closeEvent(self, event):
         self.timer.stop()
@@ -192,5 +214,7 @@ def show_window(audio_system=None, debug=False, melody=None, voice_delay=0.0):
         print(f"Run length: {session.run_seconds:.1f} s")
         session.print_counts()
         print(f"Dropped results: {results.dropped}")
+        if song is not None:
+            print(window.score_summary())
     if window.error is not None:
         raise window.error

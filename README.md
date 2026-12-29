@@ -5,7 +5,7 @@ The pitch detection is written from scratch using autocorrelation.
 
 **Status:** early. It detects the pitch of generated tones, prints the notes in a WAV file over time,
 shows the note you sing into a microphone, and draws your pitch as a moving line in a window.
-It can also scroll the melody from a MIDI file past your pitch line. Nothing is scored yet.
+It can also scroll the melody from a MIDI file past your pitch line, and score your singing.
 Detection has been checked on generated sounds and one recording of one voice. Live mode has been tried with one voice on
 one computer. The delay from the voice starting to the first pitch on screen was about 160 to 220 ms,
 depending on the audio system and terminal.
@@ -50,6 +50,10 @@ With `--window --melody`, target notes scroll left as amber bars, and your voice
 the middle is now. The song starts after a 3-second countdown and stops at the end so you can look at it. No music
 is played. If your voice looks late, `--voice-delay 100` draws it 100 ms earlier. If you sing an octave off, your
 line is out of view, but the large note name still shows what you sang.
+
+The score has two numbers. Accuracy is how much of your singing was within 40 cents of the target note, in the same
+octave. While your line is inside a bar, you are scoring hits. Coverage is how much of the target notes you sang at all. Rests and lost sound don't count. Set
+`--voice-delay` before comparing scores: if your voice is matched late, the start of each new note counts as a miss.
 
 **Mic tip:** if the line suddenly drops to a much lower note, your breath may be hitting the mic. Try moving it
 15-20 cm away and off to one side, or use a pop filter.

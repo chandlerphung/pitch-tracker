@@ -62,6 +62,16 @@ Record each choice and why. This is interview prep.
 - The song and the voice share one clock: the microphone's sample count. The voice line was already timed by it, so
   the two can't drift apart. The computer's clock only smooths the scrolling between bursts of sound. This works
   because no music is played; backing audio would run on the speakers' own clock and need a new decision.
+- Score in two numbers, so that missing a note and singing it wrong look different. Accuracy = hits / results where I
+  sang. Coverage = results where I sang / all results during target notes. Every result counts the same, so long notes
+  weigh more. If nothing was sung, accuracy says so, because 0% would mean singing it all wrong.
+- A hit is within 40 cents, a little stricter than the halfway point to the next note (50 cents). It uses the exact
+  pitch, because the sticky note name can be up to 65 cents off.
+- Rests don't count. Neither does lost sound: it never produces a result, so the singer isn't blamed for it.
+  A pitch the detector gets wrong, such as an octave drop from breath noise, does count as a miss.
+- The start of a note gets no extra leeway. A late start is usually the voice delay, and leeway would hide it. The
+  final score shows the delay used, because scores with different delays can't be compared.
+- Percentages are rounded down, so 100% means every result. A song stopped early says how much had played.
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).
