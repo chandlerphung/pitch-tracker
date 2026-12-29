@@ -36,6 +36,9 @@ The detector finds notes from about 70 to 1100 Hz. The graph covers C2 to C6 (65
 is within range but the lowest two notes, C2 and C#2, are too low to detect. In a check with generated tones,
 anything above about 1115 Hz (just over C#6) was shown an octave too low.
 
+**Mic tip:** if the line suddenly drops to a much lower note, your breath may be hitting the mic. Try moving it
+15-20 cm away and off to one side, or use a pop filter.
+
 Live mode uses the default microphone. `--audio-system` picks a Windows audio system: `mme` or `wasapi`. Press Ctrl+C to stop and see a latency report. Run it in Windows PowerShell, not WSL.
 
 ## How it works

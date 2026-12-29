@@ -8,7 +8,7 @@ Finish and commit each step before starting the next.
       Done when: a held note is named correctly and silence gives no note.
 - [x] **3. Live mic.** Show the note while I sing.
       Done when: it runs for 5 minutes without crashing and latency is measured.
-- [ ] **4. Graph.** Draw my pitch as a moving line in a desktop window.
+- [x] **4. Graph.** Draw my pitch as a moving line in a desktop window.
 - [ ] **5. Karaoke.** Load a MIDI melody, scroll the target notes, score my singing.
 - [ ] **Bonus.** Pull the vocal melody out of a real song.
 
@@ -42,6 +42,10 @@ Record each choice and why. This is interview prep.
   puts results in a queue, and the window collects them on a timer. If the queue fills, the oldest are dropped.
 - Points on the graph are timed by counting samples, not by when sound arrives, because sound arrives in
   bursts and would make the line jerky. A jump of more than one hop means lost sound, so the line breaks there.
+- Advise on mic position instead of changing the detector's 95% rule for the pitch drops described in
+  Known issues. Less noise should also bring back hidden notes, which the rule can't. If drops are still a
+  problem, try 85% next: it fixed 18 of the 24 captured drops and changed nothing in three older recordings.
+  75% goes too far: it made 10 chunks of a low recording jump too high.
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).
@@ -74,3 +78,27 @@ to the note being printed: average 5.6 ms, 95% within 10.9 ms.
 
 - Voice settling and chunk filling were estimated by running our detector on the video's sound.
 - Known issue: 2 of 34 WASAPI notes briefly showed a wrong note at the start.
+
+**Window run, 2026-12-29.** About 5 minutes on WASAPI with the mic about 15-20 cm away. No crash, with
+0 dropped blocks, 0 audio problems and 0 dropped results.
+
+**Mic position and pitch drops, 2026-12-29.** 10-second debug captures of a siren sound on WASAPI. A drop is a
+chunk shown below 200 Hz. A hidden note is a chunk with no pitch shown, although the sound above 150 Hz has a
+clear one. Noise is the median 70-200 Hz level on the lower note.
+
+| Capture | Drops | Hidden notes | Noise |
+|---|---|---|---|
+| 15:18:08, before moving the mic | 17 | 21 | -47 dB |
+| 15:18:36, before moving the mic | 7 | 17 | -24 dB |
+| 15:36:41, mic 15-20 cm away | 0 | 0 | -89 dB |
+
+- One capture with the mic moved, and one voice. The siren's lower note was about 280 Hz, up from about 265 Hz.
+
+## Known issues
+- **Low noise can make the pitch line drop to a lower note.** Noise at 70-200 Hz, probably breath on the mic,
+  makes the true note score below 95% of a delay two or three times longer, so the detector picks that one.
+  It can also hide a note completely.
+  Evidence from debug captures, 2026-12-29 (one voice, one mic): removing the 70-200 Hz sound fixed all 24
+  drops. Adding that noise to a clean clip created 44 drops in 638 chunks (the clip was used twice, with the
+  noise shifted). Sound below 70 Hz was not the cause: removing it fixed none.
+  Breath is the likely source, not a proven one.
