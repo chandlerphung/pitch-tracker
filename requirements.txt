@@ -1,3 +1,5 @@
 numpy
 pytest
 sounddevice
+PySide6-Essentials
+pyqtgraph

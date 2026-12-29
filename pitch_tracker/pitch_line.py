@@ -1,0 +1,85 @@
+"""Prepare the moving pitch line. Knows nothing about windows or microphones."""
+
+import math
+import queue
+from collections import deque
+from typing import NamedTuple
+
+import numpy as np
+
+from .notes import note_name, note_number
+
+SECONDS_SHOWN = 10
+RESULTS_WAITING = 64  # about 1.5 s of results at 44,100 Hz
+LOWEST_NOTE = 36      # C2
+HIGHEST_NOTE = 84     # C6
+
+
+class Result(NamedTuple):
+    seconds: float
+    pitch: float | None
+    note: str | None
+
+
+class ResultsQueue:
+    """Passes results from the analysis thread to the window. Neither side ever waits."""
+
+    def __init__(self, size=RESULTS_WAITING):
+        self.dropped = 0
+        self._queue = queue.Queue(maxsize=size)
+
+    def put(self, result):
+        """Add a result, dropping the oldest if full. Call from one thread only."""
+        try:
+            self._queue.put_nowait(result)
+        except queue.Full:
+            try:
+                self._queue.get_nowait()
+                self.dropped += 1
+            except queue.Empty:
+                pass  # the window made room first
+            self._queue.put_nowait(result)
+
+    def take_all(self):
+        results = []
+        while True:
+            try:
+                results.append(self._queue.get_nowait())
+            except queue.Empty:
+                return results
+
+
+class PitchLine:
+    """Remembers the last few seconds of pitch as points to draw."""
+
+    def __init__(self, hop_seconds, seconds_shown=SECONDS_SHOWN):
+        self.hop_seconds = hop_seconds
+        self.seconds_shown = seconds_shown
+        self._points = deque()
+
+    def add(self, result):
+        if self._points:
+            previous = self._points[-1][0]
+            # Results are normally one hop apart. Any further means sound or
+            # results were lost, so break the line instead of joining across.
+            if result.seconds - previous > 1.5 * self.hop_seconds:
+                self._points.append((previous + self.hop_seconds, math.nan))
+
+        # Note numbers rise by 12 per octave at any pitch, unlike Hz.
+        height = math.nan if result.pitch is None else note_number(result.pitch)
+        self._points.append((result.seconds, height))
+        while self._points[0][0] < result.seconds - self.seconds_shown:
+            self._points.popleft()
+
+    def points(self):
+        """Return (seconds before the newest result, note heights). NaN heights are gaps."""
+        if not self._points:
+            return np.empty(0), np.empty(0)
+        seconds, heights = np.array(self._points).T
+        return seconds - seconds[-1], heights
+
+
+def axis_labels():
+    """Return (height, name) for each natural note; all 49 names would be cramped."""
+    names = [(number, note_name(number)) for number in range(LOWEST_NOTE, HIGHEST_NOTE + 1)]
+    return [(number, name) for number, name in names if "#" not in name]

@@ -141,6 +141,24 @@ def test_times_come_from_the_block_that_completed_the_chunk(make_tracker, monkey
     assert events == ["shown", (46, 220), "shown", (50, 220)]
 
 
+def test_chunk_time_counts_samples_including_dropped_ones(make_tracker, monkeypatch):
+    monkeypatch.setattr(live, "detect_pitch", lambda chunk, sample_rate: 220)
+    times = []
+    tracker = make_tracker(lambda pitch, note: times.append(tracker.chunk_time))
+    # 40 blocks overfill the queue, so only the newest, number 39, is kept.
+    for n in range(40):
+        tracker.add_block(numbered_block(n))
+    tracker.start()
+    wait_until(lambda: tracker.dropped_blocks == 39)
+    for n in range(40, 51):
+        tracker.add_block(numbered_block(n))
+    wait_until(lambda: len(times) == 2)
+    tracker.stop()
+
+    # The chunks end with blocks 46 and 50, counted from the very first block.
+    assert times == pytest.approx([47 * 256 / 48000, 51 * 256 / 48000])
+
+
 def test_stopping_ends_the_thread(make_tracker):
     tracker = make_tracker()
     tracker.start()

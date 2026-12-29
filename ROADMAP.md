@@ -34,6 +34,14 @@ Record each choice and why. This is interview prep.
 - If any capture timestamp is bad, the whole run uses the time each block reached the app. This happens
   with MME on my mic: its timestamps restart from 0 every five blocks. It also delivers those five
   blocks at once, about every 30 ms, so arrival time leaves out some waiting.
+- PySide6 and pyqtgraph for the window: PySide6 gives normal desktop windows from Python and a clear way
+  to grow into karaoke, and pyqtgraph is made for graphs that redraw many times a second.
+  Installed as `PySide6-Essentials`, the same library without extras like a web browser engine
+  (85 MB to download instead of 261 MB, including pyqtgraph).
+- The analysis thread never touches the window, because Qt windows may only be used from one thread. It
+  puts results in a queue, and the window collects them on a timer. If the queue fills, the oldest are dropped.
+- Points on the graph are timed by counting samples, not by when sound arrives, because sound arrives in
+  bursts and would make the line jerky. A jump of more than one hop means lost sound, so the line breaks there.
 
 ## Measurements
 Record real numbers here for the resume (accuracy, latency, test conditions).

@@ -61,6 +61,7 @@ class LiveTracker:
         self.on_pitch = on_pitch
         self.on_shown = on_shown
         self.audio_problems = 0
+        self.chunk_time = 0.0  # when the latest chunk ended, in seconds of sound since the start
         self.error = None
         self._queue = queue.Queue(maxsize=queue_size)
         self._next_number = 0
@@ -129,6 +130,9 @@ class LiveTracker:
                 builder.restart()
             expected = block.number + 1
 
+            # Counted in samples because blocks can arrive in bursts, which would
+            # make arrival times uneven. Dropped blocks have numbers, so they count too.
+            self.chunk_time = expected * len(block.samples) / self.sample_rate
             for chunk in builder.add(block.samples):
                 pitch = detect_pitch(chunk, self.sample_rate)
                 self.on_pitch(pitch, sticky.update(pitch))

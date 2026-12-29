@@ -4,8 +4,8 @@ A Python app that detects musical pitch, working toward a real-time singing trai
 The pitch detection is written from scratch using autocorrelation.
 
 **Status:** early. It detects the pitch of generated tones, prints the notes in a WAV file over time,
-and has a first version of live microphone mode. Detection has been checked on generated sounds and
-one recording of one voice. Live mode has been tried with one voice on
+shows the note you sing into a microphone, and draws your pitch as a moving line in a window.
+Detection has been checked on generated sounds and one recording of one voice. Live mode has been tried with one voice on
 one computer. The delay from the voice starting to the first pitch on screen was about 160 to 220 ms,
 depending on the audio system and terminal.
 See [ROADMAP.md](ROADMAP.md).
@@ -23,9 +23,17 @@ python -m pitch_tracker 440
 python -m pitch_tracker --file recording.wav
 python -m pitch_tracker --live
 python -m pitch_tracker --live --audio-system wasapi
+python -m pitch_tracker --window
 python -m pytest
 ```
 WAV files must be 16-bit, mono or stereo.
+Window mode shows the last 10 seconds, with a gap wherever there is no clear note. Close the window to stop.
+`--audio-system` works with it too.
+
+The detector finds notes from about 70 to 1100 Hz. The graph covers C2 to C6 (65 to 1047 Hz), so the top
+is within range but the lowest two notes, C2 and C#2, are too low to detect. In a check with generated tones,
+anything above about 1115 Hz (just over C#6) was shown an octave too low.
+
 Live mode uses the default microphone. `--audio-system` picks a Windows audio system: `mme` or `wasapi`. Press Ctrl+C to stop and see a latency report. Run it in Windows PowerShell, not WSL.
 
 ## How it works
