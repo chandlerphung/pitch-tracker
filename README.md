@@ -1,5 +1,9 @@
 # Pitch Tracker
 
+
+https://github.com/user-attachments/assets/c4f21262-9934-4cb4-ad1f-3e3aa7832b06
+
+
 A Python app that detects musical pitch, working toward a real-time singing trainer.
 The pitch detection is written from scratch using autocorrelation.
 
