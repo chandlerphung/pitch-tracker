@@ -1,7 +1,7 @@
 # Roadmap
 Finish and commit each step before starting the next.
 
-- [x] **1. Test tone.** Detect the note of a generated tone.
+- [ ] **1. Test tone.** Detect the note of a generated tone.
       Done when: tests pass, and I can explain autocorrelation.
       (Code and tests are written. The explanation is still to do.)
 - [x] **2. Recording.** Detect notes in a WAV file of my voice.
@@ -9,7 +9,7 @@ Finish and commit each step before starting the next.
 - [x] **3. Live mic.** Show the note while I sing.
       Done when: it runs for 5 minutes without crashing and latency is measured.
 - [x] **4. Graph.** Draw my pitch as a moving line in a desktop window.
-- [ ] **5. Karaoke.** Load a MIDI melody, scroll the target notes, score my singing.
+- [x] **5. Karaoke.** Load a MIDI melody, scroll the target notes, score my singing.
 - [ ] **Bonus.** Pull the vocal melody out of a real song.
 
 ## Decisions
