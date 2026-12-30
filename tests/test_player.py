@@ -215,7 +215,7 @@ def test_play_gives_the_window_the_backing_music(app, song, monkeypatch):
 
 def test_without_play_the_window_is_called_as_before(app, song):
     options = app("--window", "--melody", song, "--track", "1")
-    assert set(options) == {"debug", "melody", "voice_delay"}
+    assert set(options) == {"debug", "melody", "voice_delay", "title"}
 
 
 @pytest.mark.parametrize("options, message", [

@@ -1,6 +1,6 @@
 """Draw the pitch being sung as a moving line in a desktop window.
 
-Import this only for window mode: it needs PySide6, pyqtgraph and a microphone.
+Import this only for window mode: it needs PySide6 and a microphone.
 """
 
 import signal
@@ -8,27 +8,81 @@ import threading
 import time
 from contextlib import nullcontext
 
-# pyqtgraph uses whichever Qt package is already imported, so PySide6 comes first.
 from PySide6 import QtCore, QtGui, QtWidgets
-import pyqtgraph as pg
 
+from . import theme
+from .bar_colors import BarColors
 from .debug_capture import SECONDS_KEPT, Chunk, DebugCapture, save_capture
+from .graph import Bar, Graph
 from .live import BLOCK_SIZE
 from .microphone import LiveSession
 from .music_sync import MusicSync
 from .pitch_line import (
-    HIGHEST_NOTE, LOWEST_NOTE, SECONDS_SHOWN, PitchLine, Result, ResultsQueue, axis_labels,
+    HIGHEST_NOTE, LOWEST_NOTE, SECONDS_SHOWN, PitchLine, Result, ResultsQueue,
 )
-from .score import HIT_CENTS, Score, summary
-from .song_view import COUNTDOWN, FUTURE_SHOWN, PAST_SHOWN, SongView, countdown_text
+from .score import Score, summary
+from .song_view import (
+    COUNTDOWN, FUTURE_SHOWN, PAST_SHOWN, SongView, clock_text, countdown_text,
+)
 from .tracker import HOP
 
 REDRAW_MS = 33  # about 30 times a second
 SYNC_SECONDS = 1  # of the countdown, spent lining the bars up with the music
+NOTHING = "\u2013"  # shown where there is no note or score
+
+
+def label(text, name, align=QtCore.Qt.AlignmentFlag.AlignCenter):
+    """Return a label. name picks its look from the theme's style sheet."""
+    made = QtWidgets.QLabel(text)
+    made.setObjectName(name)
+    made.setAlignment(align)
+    return made
+
+
+class Card(QtWidgets.QFrame):
+    """A rounded box with a heading and one number."""
+
+    def __init__(self, heading, size, number_name, align):
+        super().__init__()
+        self.setObjectName("card")
+        self.setFixedSize(*size)
+        self.number = label(NOTHING, number_name, align)
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(16, 8, 16, 8)
+        layout.setSpacing(0)
+        layout.addWidget(label(heading, "small", align))
+        layout.addWidget(self.number, stretch=1)
+
+    def show_number(self, text):
+        self.number.setText(text or NOTHING)
+
+
+class ProgressBar(QtWidgets.QWidget):
+    def __init__(self):
+        super().__init__()
+        self.share = 0.0
+        self.setFixedHeight(theme.PROGRESS_HEIGHT)
+
+    def show_share(self, share):
+        self.share = min(1, max(0, share))
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        painter.setPen(QtCore.Qt.PenStyle.NoPen)
+        radius = self.height() / 2
+        painter.setBrush(QtGui.QColor(theme.PANEL))
+        painter.drawRoundedRect(self.rect(), radius, radius)
+        done = QtCore.QRectF(0, 0, self.width() * self.share, self.height())
+        painter.setBrush(QtGui.QColor(theme.ACCENT))
+        painter.drawRoundedRect(done, radius, radius)
 
 
 class PitchWindow(QtWidgets.QWidget):
-    def __init__(self, session, results, capture=None, song=None, player=None, sync=None):
+    def __init__(
+        self, session, results, capture=None, song=None, player=None, sync=None, title=""
+    ):
         super().__init__()
         self.session = session
         self.results = results
@@ -40,68 +94,108 @@ class PitchWindow(QtWidgets.QWidget):
         self.error = None
 
         self.setWindowTitle("Pitch Tracker")
-        self.resize(1000, 700)
+        self.setStyleSheet(theme.STYLE_SHEET)
+        self.resize(*theme.WINDOW)
 
-        self.note_label = QtWidgets.QLabel("-")
-        self.note_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-        self.note_label.setStyleSheet("font-size: 72px; font-weight: bold;")
-
-        if song is not None:
-            self.score = Score(song.notes)
-            self.song_now = song.now(0)
-            # The space keeps the layout from jumping when the first score appears.
-            self.score_label = QtWidgets.QLabel(" ")
-            self.score_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-            self.score_label.setStyleSheet("font-size: 22px;")
-
-        self.error_label = QtWidgets.QLabel()
-        self.error_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-        self.error_label.setStyleSheet("font-size: 18px; color: #d03030;")
+        self.note_label = label(NOTHING, "note")
+        # A set height keeps the graph from moving when the note changes.
+        self.note_label.setFixedHeight(theme.NOTE_HEIGHT)
+        self.note_caption = label("", "quiet")
+        self.show_note(None)
+        self.error_label = label("", "error")
         self.error_label.setWordWrap(True)
         self.error_label.hide()
 
-        plot = pg.PlotWidget()
-        plot.setMouseEnabled(x=False, y=False)
-        plot.setMenuEnabled(False)
-        plot.hideButtons()
+        outer = QtWidgets.QVBoxLayout(self)
+        outer.setContentsMargins(*[theme.MARGIN] * 4)
+        outer.setSpacing(theme.GAP)
+        outer.addWidget(self.error_label)
+        # What is under the graph: the note, then the final scores. Swapping only this
+        # leaves the end of the song on the graph to look at.
+        self.pages = QtWidgets.QStackedWidget()
+        self.pages.setFixedHeight(theme.FOOTER_HEIGHT)
+        self.pages.addWidget(self.make_note_page())
         if song is None:
-            plot.setXRange(-SECONDS_SHOWN, 0, padding=0)
-            # Without some room at each end, the C2 and C6 labels are not drawn.
-            plot.setYRange(LOWEST_NOTE - 1, HIGHEST_NOTE + 1, padding=0)
-            plot.getAxis("left").setTicks([axis_labels()])
+            # The extra step at each end leaves room for the C2 and C6 labels.
+            self.graph = Graph(LOWEST_NOTE - 1, HIGHEST_NOTE + 1, SECONDS_SHOWN)
         else:
-            lowest, highest = song.note_range()
-            plot.setXRange(-PAST_SHOWN, FUTURE_SHOWN, padding=0)
-            plot.setYRange(lowest, highest, padding=0)
-            plot.getAxis("left").setTicks([axis_labels(lowest, highest)])
-            # The outline keeps repeated notes from looking like one long note.
-            self.bars = pg.BarGraphItem(
-                x0=[], x1=[], y0=[], y1=[], brush="#c98a1b", pen=pg.mkPen("#000000", width=2)
-            )
-            plot.addItem(self.bars)
-            plot.addItem(pg.InfiniteLine(pos=0, angle=90, pen=pg.mkPen("#ffffff", width=2)))
-        plot.setLabel("bottom", "Seconds")
-        plot.showGrid(x=True, y=True, alpha=0.3)
-        # "finite" breaks the line at NaN heights, which mark the gaps.
-        self.curve = plot.plot(pen=pg.mkPen("#4fc3f7", width=3), connect="finite")
-
-        layout = QtWidgets.QVBoxLayout(self)
-        layout.addWidget(self.note_label)
-        if song is not None:
-            layout.addWidget(self.score_label)
-        layout.addWidget(self.error_label)
-        layout.addWidget(plot, stretch=1)
+            self.score = Score(song.notes)
+            self.bar_colors = BarColors(HOP / session.sample_rate)
+            self.song_now = song.now(0)
+            self.graph = Graph(*song.note_range(), PAST_SHOWN, FUTURE_SHOWN)
+            outer.addLayout(self.make_header(title))
+            self.pages.addWidget(self.make_end_page())
+        outer.addWidget(self.graph, stretch=1)
+        outer.addWidget(self.pages)
 
         if capture is not None:
             self.save_message = f"Debug: press S to save the last {SECONDS_KEPT} seconds"
             self.save_thread = None
-            self.save_label = QtWidgets.QLabel(self.save_message)
-            layout.addWidget(self.save_label)
+            self.save_label = label(self.save_message, "small")
+            outer.addWidget(self.save_label)
             QtGui.QShortcut(QtGui.QKeySequence("S"), self, activated=self.start_save)
 
         self.timer = QtCore.QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(REDRAW_MS)
+
+    def make_header(self, title):
+        left = QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter
+        self.time_label = label("", "small", left)
+        self.progress = ProgressBar()
+        self.cards = [
+            Card(heading, theme.CARD, "cardNumber", left) for heading in ("Accuracy", "Coverage")
+        ]
+        timing = QtWidgets.QHBoxLayout()
+        timing.setSpacing(theme.GAP)
+        timing.addWidget(self.time_label)
+        timing.addWidget(self.progress, stretch=1)
+        names = QtWidgets.QVBoxLayout()
+        names.setSpacing(0)
+        title_label = label(title, "title", left)
+        # Otherwise a long title would set the least width of the whole window.
+        title_label.setMinimumWidth(1)
+        names.addWidget(title_label)
+        names.addLayout(timing)
+        header = QtWidgets.QHBoxLayout()
+        header.setSpacing(theme.GAP)
+        header.addStrut(theme.CARD[1])  # so the graph stays put when the cards are hidden
+        header.addLayout(names, stretch=1)
+        header.addSpacing(theme.GAP)
+        for card in self.cards:
+            header.addWidget(card)
+        return header
+
+    def make_note_page(self):
+        page = QtWidgets.QWidget()
+        layout = QtWidgets.QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(theme.GAP)
+        layout.addWidget(self.note_label)
+        layout.addWidget(self.note_caption)
+        return page
+
+    def make_end_page(self):
+        self.end_cards = [
+            Card(heading, theme.END_CARD, "endNumber", QtCore.Qt.AlignmentFlag.AlignCenter)
+            for heading in ("Accuracy", "Coverage")
+        ]
+        self.end_caption = label("", "quiet")
+        page = QtWidgets.QWidget()
+        layout = QtWidgets.QGridLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(theme.GAP)
+        # The empty columns either side keep the cards together in the middle.
+        layout.setColumnStretch(0, 1)
+        layout.setColumnStretch(3, 1)
+        for column, card in enumerate(self.end_cards, start=1):
+            layout.addWidget(card, 0, column)
+        layout.addWidget(self.end_caption, 1, 0, 1, 4)
+        return page
+
+    def show_note(self, note):
+        self.note_label.setText(note or NOTHING)
+        self.note_caption.setText("You are singing" if note else "No clear note")
 
     def start_save(self):
         chunks = self.capture.copy()
@@ -135,8 +229,8 @@ class PitchWindow(QtWidgets.QWidget):
         elif waiting:
             for result in waiting:
                 self.line.add(result)
-            self.note_label.setText(waiting[-1].note or "-")
-            self.curve.setData(*self.line.points())
+            self.show_note(waiting[-1].note)
+            self.graph.show_picture(*self.line.points())
 
         try:
             self.session.check()
@@ -147,7 +241,7 @@ class PitchWindow(QtWidgets.QWidget):
             self.error = error
             if self.player is not None:
                 self.player.stop()
-            self.note_label.setText("-")
+            self.show_note(None)
             self.error_label.setText(f"Stopped: {error}")
             self.error_label.show()
 
@@ -166,26 +260,39 @@ class PitchWindow(QtWidgets.QWidget):
             self.song.clock.heard(waiting[-1].seconds, clock)
             for result in waiting:
                 self.line.add(result)
-                self.score.add(self.song.voice_time(result.seconds), result.pitch)
-            if self.score.results:
-                self.score_label.setText(self.score.text())
-            self.note_label.setText(waiting[-1].note or "-")
+                voice_time = self.song.voice_time(result.seconds)
+                self.bar_colors.add(voice_time, self.score.add(voice_time, result.pitch))
+            self.show_note(waiting[-1].note)
         now = self.song_now = self.song.now(clock)
-        if now < 0:
-            self.note_label.setText(countdown_text(now))
-        elif now >= self.song.stop_at:
-            self.note_label.setText("Done")
-            self.score_label.setText(self.score_summary())
-
-        bars = self.song.bars(now)
-        # Bars are as tall as the hit range, so a line inside its bar is a hit.
-        reach = HIT_CENTS / 100
-        self.bars.setOpts(
-            x0=[left for left, _, _ in bars], x1=[right for _, right, _ in bars],
-            y0=[number - reach for _, _, number in bars],
-            y1=[number + reach for _, _, number in bars],
+        for card, percentage in zip(self.cards, self.score.percentages()):
+            card.show_number(percentage)
+        self.time_label.setText(
+            f"{clock_text(min(now, self.song.length))} / {clock_text(self.song.length)}"
         )
-        self.curve.setData(*self.song.voice(*self.line.timed_points(), now))
+        self.progress.show_share(now / self.song.length)
+
+        bars = [
+            Bar(note.start - now, note.end - now, note.number, [
+                (start - now, end - now, kind)
+                for start, end, kind in self.bar_colors.parts(note, now)
+            ])
+            for note in self.song.visible_notes(now)
+        ]
+        line = self.song.voice(*self.line.timed_points(), now)
+        self.graph.show_picture(*line, bars, countdown_text(now))
+        if now >= self.song.stop_at:
+            self.show_end()
+
+    def show_end(self):
+        accuracy, coverage = self.score.percentages()
+        for card, percentage in zip(self.end_cards, (accuracy, coverage)):
+            card.show_number(percentage)
+        # Scores with different delays can't be compared, so always say which was used.
+        caption = f"Final score, with a voice delay of {1000 * self.song.voice_delay:.0f} ms"
+        self.end_caption.setText(caption if accuracy else f"No singing heard. {caption}")
+        for card in self.cards:
+            card.hide()  # the same numbers are now below the graph
+        self.pages.setCurrentIndex(1)
 
     def score_summary(self):
         stopped_at = None if self.song.finished(self.song_now) else self.song_now
@@ -196,11 +303,12 @@ class PitchWindow(QtWidgets.QWidget):
         super().closeEvent(event)
 
 
-def show_window(audio_system=None, debug=False, melody=None, voice_delay=0.0, backing=None):
+def show_window(audio_system=None, debug=False, melody=None, voice_delay=0.0, backing=None, title=""):
     """Show the pitch line until the window is closed.
 
     melody is a list of notes to scroll past. voice_delay is in seconds.
     backing is a MIDI file object to play along with the melody.
+    title is the name of the song.
     """
     results = ResultsQueue()
     capture = DebugCapture() if debug else None
@@ -239,8 +347,9 @@ def show_window(audio_system=None, debug=False, melody=None, voice_delay=0.0, ba
     if player is not None:
         sync = MusicSync(BLOCK_SIZE / session.sample_rate, player.sample_rate)
     app = QtWidgets.QApplication([])
+    app.styleHints().setColorScheme(QtCore.Qt.ColorScheme.Dark)  # for the title bar
     song = SongView(melody, voice_delay, waits_for_music=player is not None) if melody else None
-    window = PitchWindow(session, results, capture, song, player, sync)
+    window = PitchWindow(session, results, capture, song, player, sync, title)
     # Python's normal Ctrl+C error would get lost inside Qt, so close the window instead.
     previous_handler = signal.signal(signal.SIGINT, lambda *_: window.close())
     print(f"Listening at {session.sample_rate:.0f} Hz. Close the window to stop.")

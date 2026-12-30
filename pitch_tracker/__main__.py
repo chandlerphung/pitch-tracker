@@ -90,6 +90,9 @@ def open_window(args):
         options["voice_delay"] = (args.voice_delay or 0) / 1000
         if options["melody"] is None:
             return
+        from .song_view import song_title
+
+        options["title"] = song_title(args.melody)
     if args.play:
         from .backing import backing_midi
         from .melody import choose_track, load_tracks

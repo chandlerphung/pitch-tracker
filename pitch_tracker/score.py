@@ -2,10 +2,21 @@
 
 import math
 from bisect import bisect_right
+from typing import NamedTuple
 
 from .notes import note_number
 
 HIT_CENTS = 40  # how far from the exact note still counts as a hit
+
+HIT = "hit"
+MISS = "miss"
+SILENT = "silent"
+
+
+class Judged(NamedTuple):
+    """How one result was scored, so the bars can be colored to match."""
+    note: object
+    result: str
 
 
 class Score:
@@ -23,24 +34,38 @@ class Score:
         self.hits = 0     # those with the right pitch
 
     def add(self, song_seconds, pitch):
-        """Score one result. pitch is in Hz, or None for no note."""
+        """Score one result. pitch is in Hz, or None for no note.
+
+        Returns how it was judged, or None if there was no target note.
+        """
         index = bisect_right(self._starts, song_seconds) - 1
         if index < 0 or song_seconds >= self.notes[index].end:
-            return  # a rest, or outside the song
+            return None  # a rest, or outside the song
         self.results += 1
+        note = self.notes[index]
         if pitch is None:
-            return
+            return Judged(note, SILENT)
         self.sung += 1
-        cents_off = 100 * abs(note_number(pitch) - self.notes[index].number)
+        cents_off = 100 * abs(note_number(pitch) - note.number)
         # The tiny allowance stops rounding from turning exactly 40 cents into a miss.
         if cents_off <= HIT_CENTS + 1e-6:
             self.hits += 1
+            return Judged(note, HIT)
+        return Judged(note, MISS)
+
+    def percentages(self):
+        """Return accuracy and coverage as text, each None if there is nothing to go on."""
+        # Rounded down, so 100% only appears when every result counted.
+        accuracy = f"{100 * self.hits // self.sung}%" if self.sung else None
+        coverage = f"{100 * self.sung // self.results}%" if self.results else None
+        return accuracy, coverage
 
     def text(self):
-        # Rounded down, so 100% only appears when every result counted.
-        accuracy = f"{100 * self.hits // self.sung}%" if self.sung else "no singing heard"
-        coverage = f"{100 * self.sung // self.results}%" if self.results else "nothing to score"
-        return f"Accuracy: {accuracy}   Coverage: {coverage}"
+        accuracy, coverage = self.percentages()
+        return (
+            f"Accuracy: {accuracy or 'no singing heard'}"
+            f"   Coverage: {coverage or 'nothing to score'}"
+        )
 
 
 def summary(score, voice_delay, stopped_at=None, song_length=None):

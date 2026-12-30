@@ -38,6 +38,15 @@ Record each choice and why. This is interview prep.
   to grow into karaoke, and pyqtgraph is made for graphs that redraw many times a second.
   Installed as `PySide6-Essentials`, the same library without extras like a web browser engine
   (85 MB to download instead of 261 MB, including pyqtgraph).
+- pyqtgraph was replaced with drawing in Qt directly (`graph.py`), on 2026-12-29. The demo look needs rounded bars that
+  change color partway along, and pyqtgraph has no ready-made item for that. Once the bars were our own drawing, little
+  was left for it to do: the axes are fixed, and nobody zooms or pans. It also means one dependency fewer.
+  Trade-offs: more drawing code of our own to look after, and slower redraws (see Measurements), though still quick
+  enough. All colors and sizes are in `theme.py`.
+- Bar colors come from the scorer's own result for each moment, so they can't disagree with the score. Not singing leaves
+  an empty outline instead of red, because it lowers coverage, not accuracy. Green is also much lighter than red, for
+  color-blind users.
+- The voice line only shows measured points. With a voice delay, the newest point and its dot sit left of the now line.
 - The analysis thread never touches the window, because Qt windows may only be used from one thread. It
   puts results in a queue, and the window collects them on a timer. If the queue fills, the oldest are dropped.
 - Points on the graph are timed by counting samples, not by when sound arrives, because sound arrives in
@@ -114,6 +123,16 @@ to the note being printed: average 5.6 ms, 95% within 10.9 ms.
 
 **Window run, 2026-12-29.** About 5 minutes on WASAPI with the mic about 15-20 cm away. No crash, with
 0 dropped blocks, 0 audio problems and 0 dropped results.
+
+**Redraw time, 2026-12-29.** Before and after the new look, for a made-up busy song and voice drawn off screen. Two runs
+of 750 redraws each; the higher of the two runs is shown. The target was 95% under 10 ms.
+
+| Window | Size | Before: 95% within | After: 95% within | Before: worst | After: worst |
+|---|---|---|---|---|---|
+| Song | 1000 x 700 | 3.1 ms | 4.7 ms | 4.5 ms | 7.6 ms |
+| Song | 1920 x 1080 | 5.4 ms | 7.4 ms | 8.1 ms | 12.8 ms |
+| Plain | 1000 x 700 | 1.9 ms | 4.3 ms | 4.1 ms | 9.2 ms |
+| Plain | 1920 x 1080 | 3.3 ms | 6.7 ms | 9.1 ms | 9.1 ms |
 
 **Mic position and pitch drops, 2026-12-29.** 10-second debug captures of a siren sound on WASAPI. A drop is a
 chunk shown below 200 Hz. A hidden note is a chunk with no pitch shown, although the sound above 150 Hz has a

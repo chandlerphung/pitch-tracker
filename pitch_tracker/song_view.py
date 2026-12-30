@@ -4,6 +4,8 @@ Knows nothing about windows. Song times are in seconds, with 0 at the start of t
 """
 
 import math
+from pathlib import Path
+from string import capwords
 
 import numpy as np
 
@@ -95,8 +97,12 @@ class SongView:
         Edges are in seconds from the now line.
         """
         return [
-            (note.start - now, note.end - now, note.number)
-            for note in self.notes
+            (note.start - now, note.end - now, note.number) for note in self.visible_notes(now)
+        ]
+
+    def visible_notes(self, now):
+        return [
+            note for note in self.notes
             if note.end - now > -PAST_SHOWN and note.start - now < FUTURE_SHOWN
         ]
 
@@ -112,6 +118,17 @@ class SongView:
         """Return the lowest and highest note numbers to show."""
         numbers = [note.number for note in self.notes]
         return min(numbers) - NOTE_MARGIN, max(numbers) + NOTE_MARGIN
+
+
+def song_title(path):
+    """Turn a file name into a title, such as jingle-bells.mid -> Jingle Bells."""
+    return capwords(Path(path).stem.replace("-", " ").replace("_", " "))
+
+
+def clock_text(seconds):
+    """Return minutes and seconds, such as 1:05."""
+    minutes, seconds = divmod(int(max(0, seconds)), 60)
+    return f"{minutes}:{seconds:02d}"
 
 
 def countdown_text(now):
