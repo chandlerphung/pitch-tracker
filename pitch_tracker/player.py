@@ -8,7 +8,7 @@ from contextlib import contextmanager
 import sounddevice as sd
 
 AUDIO_SYSTEM = "Windows WASAPI"
-TIMED_SECONDS = 1  # how much of the start to keep timestamps for
+TIMED_SECONDS = 1  # how much of the music to keep timestamps for
 
 
 def find_output():
@@ -23,14 +23,20 @@ def find_output():
 
 
 class MusicPlayer:
-    """Plays 16-bit stereo sound once, then silence until stopped."""
+    """Plays silence until begin(), then 16-bit stereo sound once, then silence until stopped.
+
+    The first silence gives headphones time to wake up. Some pause while they do.
+    """
 
     def __init__(self, sound, device):
         self.sound = sound
         self.sample_rate = device["default_samplerate"]
-        self.position = 0
+        self.position = 0     # in the sound
+        self.played = 0       # samples sent to the output, silence included
+        self.began_at = None  # value of played when the sound began
+        self._begin = False
         self.problems = 0
-        self.timings = []  # (position, when it reaches the output) for the first few blocks
+        self.timings = []  # (played, when that reaches the output) until just after the start
         self._timed_until = TIMED_SECONDS * self.sample_rate
         try:
             self.stream = sd.OutputStream(
@@ -45,15 +51,25 @@ class MusicPlayer:
         if status.output_underflow:
             self.problems += 1
         if self.position < self._timed_until:
-            self.timings.append((self.position, time_info.outputBufferDacTime))
+            self.timings.append((self.played, time_info.outputBufferDacTime))
+        if self._begin and self.began_at is None:
+            self.began_at = self.played
+        self.played += frames
+        if self.began_at is None:
+            outdata[:] = 0
+            return
         block = self.sound[self.position : self.position + frames]
         outdata[: len(block)] = block
         outdata[len(block) :] = 0
         self.position += frames
 
+    def begin(self):
+        """Start the sound at the next block."""
+        self._begin = True
+
     @contextmanager
     def playing(self):
-        """Play for the length of a with block."""
+        """Run the output for the length of a with block."""
         try:
             self.stream.start()
         except sd.PortAudioError as error:

@@ -73,6 +73,10 @@ Record each choice and why. This is interview prep.
 - Backing music: the mic stays the clock for the bars and score. The music runs on the headphones' own clock, so the
   bars are lined up with it once, early in the countdown, using the times the audio system gives for both. The two
   could still drift apart during a song. That is not measured yet, so nothing corrects for it.
+- The output plays silence until it has run for 1 second without a pause, and only then starts the countdown. My Bluetooth
+  headphones once paused for about 0.65 s just after starting. In a simulation, a 1.5 s pause put the bars 1.5 s out for
+  the whole song. Half a second would start sooner but could miss a later pause. After 10 s it gives up with an error.
+  This doesn't fix a pause mid-song, or the steady delay Bluetooth adds, which still needs `--voice-delay`.
 - The whole song is turned into sound before the countdown, so the output callback only copies the next block.
 - FluidSynth is run as a separate program, which avoids a new Python package. The SoundFont is not in Git: it is 32 MB,
   and its author can't be sure where every sample came from.

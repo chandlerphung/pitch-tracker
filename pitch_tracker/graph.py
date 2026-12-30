@@ -54,16 +54,18 @@ class Graph(QtWidgets.QWidget):
         self.dot = None  # (seconds, height) of the newest point, while singing
         self.bars = []
         self.countdown = None
+        self.message = None
         self._backdrop = None
         self._area = self.area()
 
-    def show_picture(self, seconds, heights, bars=(), countdown=None):
+    def show_picture(self, seconds, heights, bars=(), countdown=None, message=None):
         self.pieces = split_line(seconds, heights)
         # A gap at the end means nothing is being sung now.
         singing = len(heights) > 0 and not math.isnan(heights[-1])
         self.dot = (seconds[-1], heights[-1]) if singing else None
         self.bars = bars
         self.countdown = countdown
+        self.message = message
         self.update()
 
     def area(self):
@@ -96,6 +98,8 @@ class Graph(QtWidgets.QWidget):
         self.draw_voice(painter)
         if self.countdown is not None:
             self.draw_countdown(painter)
+        if self.message is not None:
+            self.draw_message(painter)
 
     def backdrop(self):
         """Return the panel, grid and note names, redrawn only when the size changes."""
@@ -192,6 +196,17 @@ class Graph(QtWidgets.QWidget):
             painter.drawEllipse(center, theme.DOT_GLOW_RADIUS, theme.DOT_GLOW_RADIUS)
             painter.setBrush(QtGui.QColor(theme.TEXT))
             painter.drawEllipse(center, theme.DOT_RADIUS, theme.DOT_RADIUS)
+
+    def draw_message(self, painter):
+        painter.setFont(make_font(theme.CARD_NUMBER, QtGui.QFont.Weight.DemiBold))
+        text = painter.fontMetrics().boundingRect(self.message)
+        box = QtCore.QRectF(0, 0, text.width() + 4 * theme.MARGIN, text.height() + 2 * theme.MARGIN)
+        box.moveCenter(QtCore.QPointF(self.x(0), self._area.center().y()))
+        painter.setPen(QtGui.QPen(QtGui.QColor(theme.ACCENT), 2))
+        painter.setBrush(QtGui.QColor(theme.BACKGROUND))
+        painter.drawRoundedRect(box, theme.CARD_RADIUS, theme.CARD_RADIUS)
+        painter.setPen(QtGui.QColor(theme.TEXT))
+        painter.drawText(box, QtCore.Qt.AlignmentFlag.AlignCenter, self.message)
 
     def draw_countdown(self, painter):
         center, radius = QtCore.QPointF(self.x(0), self._area.center().y()), theme.COUNTDOWN_RADIUS

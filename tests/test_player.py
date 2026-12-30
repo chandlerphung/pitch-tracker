@@ -67,9 +67,20 @@ def fill(player, frames, when=0.0, underflow=False):
 def test_plays_every_sample_once_then_silence(player_module):
     sound = np.arange(1, 21, dtype=np.int16).reshape(10, 2)
     player = player_module.MusicPlayer(sound, OUTPUT)
+    player.begin()
     played = np.concatenate([fill(player, 4) for _ in range(4)])
     assert played.tolist() == sound.tolist() + [[0, 0]] * 6
     assert player.stream.settings["device"] == 7
+
+
+def test_plays_silence_until_told_to_begin(player_module):
+    player = player_module.MusicPlayer(np.full((8, 2), 5, np.int16), OUTPUT)
+    assert not fill(player, 4, when=1.0).any()
+    assert not fill(player, 4, when=2.0).any()
+    player.begin()
+    assert fill(player, 4, when=3.0).all()
+    assert player.began_at == 8
+    assert player.timings == [(0, 1.0), (4, 2.0), (8, 3.0)]
 
 
 def test_output_problems_are_counted(player_module):
@@ -81,6 +92,7 @@ def test_output_problems_are_counted(player_module):
 
 def test_timestamps_are_kept_only_for_the_start(player_module):
     player = player_module.MusicPlayer(np.zeros((10, 2), np.int16), OUTPUT)
+    player.begin()
     for block in range(300):
         fill(player, 480, when=5 + block / 100)
     assert player.timings[:2] == [(0, 5), (480, 5.01)]
@@ -150,6 +162,22 @@ def test_wrong_capture_times_fall_back_to_arrival_times():
     sync = make_sync()
     mic_times(sync, bad=True)
     assert sync.music_start(music_timings()) == pytest.approx(0.69)
+
+
+@pytest.mark.parametrize("late, steady", [((), True), (range(50, 200), False)])
+def test_steady_means_a_full_second_without_a_pause(late, steady):
+    sync = make_sync()
+    timings = [(480 * n, 5 + n / 100 + (0.65 if n in late else 0)) for n in range(120)]
+    assert not sync.is_steady([])
+    assert not sync.is_steady(timings[:50])
+    assert sync.is_steady(timings) is steady
+
+
+def test_block_after_a_long_pause_is_not_steady_on_its_own():
+    before = [(480 * n, n / 100) for n in range(90)]
+    after = [(480 * n, n / 100 + 1.5) for n in range(90, 200)]
+    assert not make_sync().is_steady(before + after[:20])
+    assert make_sync().is_steady(before + after)
 
 
 def test_unknown_until_both_sides_have_reported():

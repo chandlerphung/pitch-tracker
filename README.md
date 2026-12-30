@@ -57,7 +57,7 @@ If your voice looks late, `--voice-delay 100` draws it 100 ms earlier. If you si
 line is out of view, but the large note name still shows what you sang.
 
 With `--play`, you also hear the music: every track except the melody. Add `--keep-melody` to hear the melody too. The first
-melody note plays once in the countdown. `--transpose` shifts everything except drums. It needs `--audio-system wasapi`
+melody note plays once in the countdown, which waits until your headphones have played steadily for 1 second. `--transpose` shifts everything except drums. It needs `--audio-system wasapi`
 and plays through Windows' default output. **Wear headphones**, or the mic will hear the music and score it as your voice.
 Use wired ones if you can: Bluetooth adds a delay, so the music may sound later than the bars. How closely the music
 and bars match over a whole song has not been measured yet.

@@ -28,6 +28,7 @@ from .tracker import HOP
 
 REDRAW_MS = 33  # about 30 times a second
 SYNC_SECONDS = 1  # of the countdown, spent lining the bars up with the music
+LONGEST_WARM_UP = 10  # seconds for the headphones to start playing steadily
 NOTHING = "\u2013"  # shown where there is no note or score
 
 
@@ -90,6 +91,7 @@ class PitchWindow(QtWidgets.QWidget):
         self.song = song
         self.player = player
         self.sync = sync
+        self.waiting_since = None  # when the wait for the headphones began
         self.line = PitchLine(HOP / session.sample_rate)
         self.error = None
 
@@ -246,12 +248,26 @@ class PitchWindow(QtWidgets.QWidget):
             self.error_label.show()
 
     def follow_music(self):
-        """Move the bars to where the music really started.
+        """Start the music once the headphones play steadily, then line the bars up with it.
 
         This stops early in the countdown, so the bars never shift during the song.
         """
+        if self.player.began_at is None:
+            now = time.perf_counter()
+            if self.waiting_since is None:
+                self.waiting_since = now
+            if self.sync.is_steady(self.player.timings):
+                self.player.begin()
+            elif now - self.waiting_since > LONGEST_WARM_UP:
+                raise OSError(
+                    f"The headphones did not play steadily within {LONGEST_WARM_UP} s."
+                    " Try again, or use wired ones."
+                )
+            return
         if self.song_now < SYNC_SECONDS - COUNTDOWN:
-            self.song.music_start = self.sync.music_start(self.player.timings)
+            self.song.music_start = self.sync.music_start(
+                self.player.timings, self.player.began_at
+            )
 
     def draw_song(self, waiting):
         clock = time.perf_counter()
@@ -279,7 +295,10 @@ class PitchWindow(QtWidgets.QWidget):
             for note in self.song.visible_notes(now)
         ]
         line = self.song.voice(*self.line.timed_points(), now)
-        self.graph.show_picture(*line, bars, countdown_text(now))
+        if self.song.waits_for_music and self.song.music_start is None:
+            self.graph.show_picture(*line, bars, message="Getting your headphones ready...")
+        else:
+            self.graph.show_picture(*line, bars, countdown_text(now))
         if now >= self.song.stop_at:
             self.show_end()
 
