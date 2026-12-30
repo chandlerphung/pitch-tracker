@@ -1,5 +1,6 @@
 """Draws the real window off screen, with a fake microphone."""
 
+import importlib
 import sys
 import types
 
@@ -21,7 +22,8 @@ def make_window(monkeypatch):
     monkeypatch.setitem(sys.modules, "sounddevice", types.ModuleType("sounddevice"))
     for name in ("microphone", "window"):
         monkeypatch.delitem(sys.modules, f"pitch_tracker.{name}", raising=False)
-    from pitch_tracker import window
+    # "from pitch_tracker import window" could return an old copy, loaded with another test's fake.
+    window = importlib.import_module("pitch_tracker.window")
 
     app = window.QtWidgets.QApplication.instance() or window.QtWidgets.QApplication([])
     clock = types.SimpleNamespace(now=100.0)

@@ -1,3 +1,4 @@
+import importlib
 import random
 import runpy
 import sys
@@ -47,7 +48,8 @@ def player_module(monkeypatch):
     fake.query_devices = lambda number: {**OUTPUT, "index": number}
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
     sys.modules.pop("pitch_tracker.player", None)
-    from pitch_tracker import player
+    # "from pitch_tracker import player" could return an old copy, loaded with another test's fake.
+    player = importlib.import_module("pitch_tracker.player")
 
     yield player
     # Otherwise later tests would get the copy that imported the fake.
