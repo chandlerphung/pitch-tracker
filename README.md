@@ -1,5 +1,5 @@
 # Pitch Tracker
-
+A desktop app that shows your pitch live as you sing and scores how well you match a song's melody.
 
 https://github.com/user-attachments/assets/c4f21262-9934-4cb4-ad1f-3e3aa7832b06
 
