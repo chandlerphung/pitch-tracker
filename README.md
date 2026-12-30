@@ -3,16 +3,15 @@ A desktop app that shows your pitch live as you sing and scores how well you mat
 
 https://github.com/user-attachments/assets/c4f21262-9934-4cb4-ad1f-3e3aa7832b06
 
-
-A Python app that detects musical pitch, working toward a real-time singing trainer.
 The pitch detection is written from scratch using autocorrelation.
 
 **Status:** early. It detects the pitch of generated tones, prints the notes in a WAV file over time,
 shows the note you sing into a microphone, and draws your pitch as a moving line in a window.
-It can also scroll the melody from a MIDI file past your pitch line, and score your singing.
+It can also scroll the melody from a MIDI file past your pitch line, score your singing, and play the backing music
+while you sing (`--play`).
 Detection has been checked on generated sounds and one recording of one voice. Live mode has been tried with one voice on
-one computer. The delay from the voice starting to the first pitch on screen was about 160 to 220 ms,
-depending on the audio system and terminal.
+one computer. The delay from the voice starting to the first pitch shown was about 160 to 220 ms, depending on the audio
+system and terminal. That was timed on `--live` text in a terminal, not on the graph window, which has not been timed.
 See [ROADMAP.md](ROADMAP.md).
 
 ## Setup (Windows PowerShell, Python 3.12)
