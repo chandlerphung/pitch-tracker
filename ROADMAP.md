@@ -1,9 +1,8 @@
 # Roadmap
 Finish and commit each step before starting the next.
 
-- [ ] **1. Test tone.** Detect the note of a generated tone.
+- [x] **1. Test tone.** Detect the note of a generated tone.
       Done when: tests pass, and I can explain autocorrelation.
-      (Code and tests are written. The explanation is still to do.)
 - [x] **2. Recording.** Detect notes in a WAV file of my voice.
       Done when: a held note is named correctly and silence gives no note.
 - [x] **3. Live mic.** Show the note while I sing.
